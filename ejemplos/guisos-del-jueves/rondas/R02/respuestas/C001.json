@@ -1,0 +1,13 @@
+{
+  "id": "C001",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me quita una preocupación, que es lo que yo pago, y la prueba de 29 € no me arruina. Pero no sé quién cocina esto ni qué lleva, y con mi madre a dieta sin sal no me la juego a ciegas.",
+  "objecion": "No me dicen cuánta sal lleva de verdad el menú bajo en sal ni quién lo cocina, y temo que sean raciones pequeñas de comida industrial que mi madre no se coma.",
+  "que_me_haria_cambiar": "Saber quién lo cocina y con qué ingredientes, el contenido de sal por ración, y poder ver una muestra o fotos reales de las raciones antes de pagar.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 90,
+  "precio_ganga": 140,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 300
+}

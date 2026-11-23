@@ -75,7 +75,13 @@ objeciones -> compradores -> precio -> cfo -> veredicto          (y calibrar, cu
 También puedes usar una suelta. `/panel-compradores --rapido` sobre una idea a
 medio pensar es una buena forma de saber si merece seguir pensándola.
 
-Hay un ejemplo completo en los archivos `*.ejemplo.*` de cada skill: Estudio Norte,
+En [`ejemplos/`](ejemplos/) hay un caso pasado por todo el proceso con un panel de
+verdad: Guisos del Jueves, un negocio inventado de comida casera para personas
+mayores. Con el primer pitch, 0 de 20 compradores pagarían hoy. Con el pitch
+rehecho a partir de sus objeciones, siguen siendo 0 los que pagarían la cuota, pero
+16 comprarían la semana de prueba de 29 €. Veredicto: «Todavía no».
+
+Además hay una plantilla en los archivos `*.ejemplo.*` de cada skill: Estudio Norte,
 un negocio inventado que vende vídeos a clínicas dentales. Con sus datos, cada
 cliente deja 335,20 € al mes, se queda 12,5 meses de media y deja 9,3 veces lo que
 cuesta conseguirlo. Y aun así el veredicto del ejemplo es «Todavía no», porque

@@ -1,0 +1,193 @@
+{
+ "ronda": "R01",
+ "negocio": "Guisos del Jueves (negocio inventado)",
+ "semilla": 7,
+ "repartidos": 20,
+ "respondieron": 20,
+ "fuera": [],
+ "compran": 0,
+ "casi": 0,
+ "no_compran": 20,
+ "tasa_compra": 0.0,
+ "tasa_amplia": 0.0,
+ "reparto_intencion": {
+  "1": 0,
+  "2": 9,
+  "3": 11,
+  "4": 0,
+  "5": 0
+ },
+ "por_segmento": [
+  [
+   "Hogar acomodado",
+   5,
+   0.0,
+   0.0
+  ],
+  [
+   "Hogar con un solo sueldo",
+   6,
+   0.0,
+   0.0
+  ],
+  [
+   "Hogar con dos sueldos medios",
+   9,
+   0.0,
+   0.0
+  ]
+ ],
+ "por_comportamiento": [
+  [
+   "Vive lejos y lo organiza todo por teléfono",
+   4,
+   0.0,
+   0.0
+  ],
+  [
+   "Desconfía de las suscripciones",
+   4,
+   0.0,
+   0.0
+  ],
+  [
+   "Ya paga una ayuda a domicilio",
+   3,
+   0.0,
+   0.0
+  ],
+  [
+   "Va a casa de su madre dos veces por semana a llevarle táperes",
+   5,
+   0.0,
+   0.0
+  ],
+  [
+   "Lo decide con sus hermanos",
+   4,
+   0.0,
+   0.0
+  ]
+ ],
+ "por_tramo": [
+  [
+   "58.000 o más",
+   7,
+   0.0,
+   0.0
+  ],
+  [
+   "menos de 39.000",
+   6,
+   0.0,
+   0.0
+  ],
+  [
+   "de 39.000 a 58.000",
+   7,
+   0.0,
+   0.0
+  ]
+ ],
+ "por_que_no": [
+  [
+   "confianza",
+   14,
+   [
+    "Me quita una preocupación, que es lo que yo pago, y el precio no me asusta. Pero a mi madre el médico le ha dicho poca sal y aquí no dicen nada de eso, así que no sé si le sirve.",
+    "Me quita una preocupación, que es justo lo que pago, pero no conozco a esta gente y vivo lejos: no puedo ir a mirar si ha llegado la comida. Con mi madre de 84 y adelgazando, no voy a dar la tarjeta a ciegas."
+   ],
+   [
+    "C001",
+    "C004"
+   ]
+  ],
+  [
+   "costumbre",
+   3,
+   [
+    "Mi padre cena un yogur casi todas las noches y eso me tiene mal, así que el problema es real y me lo planteo. Pero es una suscripción, me costó darme de baja de dos y prefiero pagar cada vez; hoy no saco la tarjeta.",
+    "Mi padre no va a comer nada que no haya hecho él o mi madre, y yo no voy a pagar 189 € al mes por algo que acaba en la nevera sin tocar. Además una suscripción así tendría que hablarla con mis hermanos en el grupo de WhatsApp y no me veo defendiéndola."
+   ],
+   [
+    "C002",
+    "C014"
+   ]
+  ],
+  [
+   "precio",
+   2,
+   [
+    "Con un solo sueldo y unos 25.000 € al año en casa, 189 € al mes es un pellizco, y ya pago a la cuidadora, así que lo comparo con eso y no me sale. Además, las suscripciones luego no hay quien las cancele.",
+    "Con un solo sueldo y la cuidadora que ya pago, 189 € más al mes me pesan mucho. Y no sé si la cuidadora ya le cocina algo, así que lo estaría pagando dos veces."
+   ],
+   [
+    "C003",
+    "C015"
+   ]
+  ],
+  [
+   "necesidad",
+   1,
+   [
+    "Mi padre cena un yogur casi todas las noches y necesitaría comida sin sal y con el azúcar controlado, y en el anuncio no veo nada de eso. Además lo de suscripción me tira para atrás, prefiero pagar cada vez."
+   ],
+   [
+    "C007"
+   ]
+  ]
+ ],
+ "por_que_si": [],
+ "cambiaria": [
+  "Que dijeran claramente que se puede pedir sin sal o con poca sal, cuánto pesa cada ración, y poder probar una semana sin compromiso y sin permanencia.",
+  "Poder pedir una sola entrega sin compromiso, o probar una semana suelta. Que me digan claro cómo se cancela, sin permanencia. Que me aclaren qué entra en cada ración y cómo llega, para ver si mi padre lo aceptaría.",
+  "Un precio bastante más bajo, poder probar una semana sin compromiso y ver clarísimo que se cancela con un mensaje, sin permanencia.",
+  "Una prueba de una semana sin permanencia, saber quién entrega y cómo (dejar en la puerta, avisarme a mí por mensaje cuando llegue), qué pasa si falla un jueves, y poder cancelar fácil por teléfono. Que me aclaren las raciones y si hay opiniones de otros hijos como yo.",
+  "Una primera semana de prueba sin permanencia, con franja horaria y persona de entrega conocidas, un aviso a mí si no llega y la opción de cancelar o pausar cuando quiera. Que me dejen ver las raciones y que mi madre las pruebe antes de suscribirme.",
+  "Poder probar una semana suelta sin permanencia, saber quién entra en casa y cómo me avisan, que se adapten a lo que ella puede comer, y alguna referencia de otras familias o de un sitio en el que me fíe.",
+  "Una opción clara sin sal y apta para azúcar controlado, poder pedir una semana suelta sin suscripción, y probar una primera entrega barata o con devolución si no le gusta.",
+  "Una prueba de una semana sin permanencia, garantía clara si falla una entrega (reposición ese mismo día o devolución), saber cómo viene envasado y cómo se calienta, y que mis hermanos den el visto bueno en el grupo.",
+  "Un teléfono con una persona de verdad que coja, saber quién cocina y cómo reparten, poder probar una semana suelta sin permanencia y cancelar fácil, y que me cuenten cómo se le avisa a mi madre y qué hacen si no está en casa o no puede guardar las raciones.",
+  "Que dijeran claramente que hay menú bajo en sal, que pudiera probar una semana suelta sin permanencia y cancelar fácil, y que hubiera un teléfono o WhatsApp donde contesten de verdad. Y que mis hermanos dieran el visto bueno.",
+  "Poder probar una semana suelta sin suscripción, con alguna opinión de gente real como yo, y saber que puedo cancelar cuando quiera.",
+  "Una prueba de una sola semana sin compromiso, cancelación fácil y sin permanencia, saber quién cocina y cómo (raciones, qué alérgenos, cómo se recalienta), y que mis hermanos den el visto bueno en el grupo.",
+  "Poder probar una entrega suelta sin suscripción, saber el peso de cada ración y cómo se calienta, y que se pueda cancelar con un clic sin dar explicaciones.",
+  "Poder probar una entrega suelta, sin suscripción, y que mi padre dijera que está rica. Saber quién cocina, poder cancelar sin líos, y que mis hermanos lo vieran bien.",
+  "Poder probar una semana suelta sin suscripción, saber cómo llegan, cuánto trae cada ración y que se puede cancelar cuando quiera, y que el precio bajara a unos 120-130 € o sustituyera de verdad parte de lo que ya le pago a la cuidadora.",
+  "Un primer mes de prueba sin permanencia, con cancelación fácil, garantía clara si un jueves falla (reposición el mismo día o me devuelven el dinero), saber quién entrega y cómo avisan, y poder elegir los platos según lo que mi madre puede comer. Que me dejaran probar una semana suelta antes de suscribirme.",
+  "Poder probar una sola entrega sin suscripción, con cancelación clara y sin permanencia, y que mi madre pruebe la comida antes de comprometerme.",
+  "Una prueba barata de una semana o dos, sin permanencia y con cancelación fácil, para ver si él las come. Que me dijeran cómo se conservan y cómo se calientan, y quién es la empresa.",
+  "Poder comprar una sola entrega suelta, sin suscripción, para que mi padre lo pruebe, y saber claramente cómo se cancela y cuántas personas comen con esas 10 raciones.",
+  "Poder probar un mes suelto sin suscripción, una garantía clara de reposición si un jueves falla, saber que mi madre puede elegir los platos y que se pueden congelar, y un precio más cerca de 140-150 €."
+ ],
+ "dudas_nuevas": [
+  [
+   "C002",
+   "Que me atan a una suscripción mensual y no sé cómo se cancela. Tampoco sé si mi padre se lo va a comer, ni si 10 raciones son por semana o al mes. Los jueves tendría que estar alguien en casa para abrir. Y no dice nada de cómo se conservan ni cómo se calientan."
+  ],
+  [
+   "C006",
+   "No sé si mi madre se lo va a comer de verdad. Ha perdido apetito, no sé si los guisos le van a sentar bien ni si hay opción de menos sal o textura blanda. Y vivo lejos: no sé quién le abre la puerta, quién le mete las raciones en la nevera ni cómo me entero si un jueves no come nada."
+  ],
+  [
+   "C015",
+   "No me cuadra con lo que ya gasto: si la cuidadora ya le da de comer, esto es un gasto de más. Además 10 raciones no cubren toda la semana, no sé si le gustarían ni si se las comería, y me da miedo pagar cada mes por comida que acabe en la basura. Tampoco sé quién las recibe un jueves, cómo se guardan ni cómo se calientan."
+  ],
+  [
+   "C018",
+   "No sé si mi padre se va a comer esas raciones, porque ni siquiera cena bien ahora. Tampoco sé quién las calienta, si puedo probar un mes sin compromiso ni cómo se cancela. Y 189 € lo comparo con lo que ya me cuesta la cuidadora."
+  ]
+ ],
+ "evidencia": {
+  "libres": 4,
+  "sembrados": 16,
+  "sembrados_reales": 12,
+  "parte_real": 0.75,
+  "tasa_libres": 0.0,
+  "tasa_sembrados": 0.0
+ },
+ "compras_primer_mes": null,
+ "algo_primer_mes": 1,
+ "respuestas_precio": 20,
+ "calibracion": null
+}

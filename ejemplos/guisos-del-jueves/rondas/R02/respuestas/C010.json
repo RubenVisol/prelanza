@@ -1,0 +1,13 @@
+{
+  "id": "C010",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "La idea me gusta y lo de la sal le vendría bien a mi madre, y 29 € para probar no es mucho. Pero no sé quiénes son ni cuánta sal llevan de verdad los platos, y esto lo tengo que hablar con mis hermanos antes de meter nada de pago mensual.",
+  "objecion": "No sé si el menú bajo en sal es de verdad bajo en sal, ni si mi madre se lo va a comer. Y si un jueves algo sale mal, quiero estar segura de que contesta una persona, porque lo normal es que nadie conteste.",
+  "que_me_haria_cambiar": "Ver qué lleva cada plato (sal y alérgenos), opiniones de otras familias de Madrid y confirmar que reparten en mi zona. Y que mis hermanos den el visto bueno en el grupo.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 90,
+  "precio_ganga": 130,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 300
+}

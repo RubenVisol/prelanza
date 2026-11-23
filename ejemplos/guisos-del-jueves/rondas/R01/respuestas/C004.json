@@ -1,0 +1,13 @@
+{
+  "id": "C004",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me quita una preocupación, que es justo lo que pago, pero no conozco a esta gente y vivo lejos: no puedo ir a mirar si ha llegado la comida. Con mi madre de 84 y adelgazando, no voy a dar la tarjeta a ciegas.",
+  "objecion": "¿Y si un jueves no llega y mi madre se queda sin nada? Además no sé quién lo lleva, si hay que estar en casa para abrir, ni si ella sabrá calentarlo. Tampoco me queda claro si son 10 raciones cada jueves o al mes, así que no sé si 189 € es barato o caro.",
+  "que_me_haria_cambiar": "Una prueba de una semana sin permanencia, saber quién entrega y cómo (dejar en la puerta, avisarme a mí por mensaje cuando llegue), qué pasa si falla un jueves, y poder cancelar fácil por teléfono. Que me aclaren las raciones y si hay opiniones de otros hijos como yo.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 120,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 330
+}

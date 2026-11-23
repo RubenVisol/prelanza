@@ -1,0 +1,13 @@
+{
+  "id": "C007",
+  "intencion": 2,
+  "motivo_codigo": "necesidad",
+  "motivo": "Mi padre cena un yogur casi todas las noches y necesitaría comida sin sal y con el azúcar controlado, y en el anuncio no veo nada de eso. Además lo de suscripción me tira para atrás, prefiero pagar cada vez.",
+  "objecion": "No dicen nada de sin sal ni de azúcar controlado, y lentejas y salsas con 'casero' suelen venir cargadas. Tampoco sé si mi padre se lo comería, y no me queda claro si son 10 raciones a la semana o al mes, ni cómo me doy de baja.",
+  "que_me_haria_cambiar": "Una opción clara sin sal y apta para azúcar controlado, poder pedir una semana suelta sin suscripción, y probar una primera entrega barata o con devolución si no le gusta.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 90,
+  "precio_ganga": 140,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 320
+}

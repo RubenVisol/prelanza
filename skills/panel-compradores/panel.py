@@ -457,6 +457,7 @@ def recuento(d, ronda=None):
             "tasa_sembrados": _tasa(sembrados) if sembrados else None,
         },
         "compras_primer_mes": media([numero(r.get("compras_primer_mes")) for r in si]),
+        "algo_primer_mes": sum(1 for r in filas if (numero(r.get("compras_primer_mes")) or 0) > 0),
         "respuestas_precio": precios,
         "calibracion": None,
     }
@@ -490,6 +491,11 @@ def resultados_md(res):
         res["compran"], res["casi"], res["no_compran"], pct(res["tasa_compra"]), res["respondieron"], res["semilla"]))
     L += ["", "Solo cuenta como compra quien dice «pagaría hoy». El «probablemente sí» casi nunca se convierte en una "
               "venta, así que va aparte (compra amplia: %s)." % pct(res["tasa_amplia"])]
+    algo = res.get("algo_primer_mes", 0)
+    if algo > res["compran"]:
+        L += ["", "**%d de %d dicen que comprarían algo el primer mes** aunque no pagarían hoy el precio completo. Si tu "
+                  "pitch tiene una prueba o una entrada barata, eso es lo que están comprando: mira si la prueba es tu "
+                  "verdadero producto de entrada." % (algo, res["respondieron"])]
     cal = res["calibracion"]
     if cal and cal.get("factor") is not None:
         L += ["", "**Estimación calibrada con tus %d casos reales: %s** (entre %s y %s). Sale de multiplicar la compra "
@@ -525,7 +531,11 @@ def resultados_md(res):
     L += ["", "## Por qué no compran", "", "| motivo | compradores | con sus palabras |", "| --- | ---: | --- |"]
     for k, n, citas, ids in res["por_que_no"]:
         L.append("| %s | %d | %s |" % (k, n, " · ".join('«%s» (%s)' % (str(c).replace("|", "/"), i) for c, i in zip(citas, ids))))
-    L += ["", "## Por qué compran", "", "| motivo | compradores | con sus palabras |", "| --- | ---: | --- |"]
+    L += ["", "## Por qué compran", ""]
+    if not res["por_que_si"]:
+        L.append("Nadie pagaría hoy.")
+    else:
+        L += ["| motivo | compradores | con sus palabras |", "| --- | ---: | --- |"]
     for k, n, citas, ids in res["por_que_si"]:
         L.append("| %s | %d | %s |" % (k, n, " · ".join('«%s» (%s)' % (str(c).replace("|", "/"), i) for c, i in zip(citas, ids))))
     if res["dudas_nuevas"]:
@@ -560,9 +570,12 @@ def comparar(d, a=None, b=None):
     for nombre, minimo in (("Pagarían hoy", 5), ("Hoy o casi", 4)):
         ta, tb = _tasa(fa, minimo), _tasa(fb, minimo)
         L.append("| %s | %s | %s | %+.0f puntos |" % (nombre, pct(ta), pct(tb), (tb - ta) * 100))
+    algo = lambda fs: sum(1 for r in fs if (numero(r.get("compras_primer_mes")) or 0) > 0)
+    L.append("| Comprarían algo el primer mes | %d | %d | %+d |" % (algo(fa), algo(fb), algo(fb) - algo(fa)))
     L.append("| Respuestas | %d | %d | |" % (len(fa), len(fb)))
     mismas = ea["semilla"] == eb["semilla"] and ea["n"] == eb["n"] and ea["cliente"] == eb["cliente"]
-    info = {"a": a, "b": b, "tasa_a": _tasa(fa), "tasa_b": _tasa(fb), "mismas_fichas": mismas, "suben": [], "bajan": []}
+    info = {"a": a, "b": b, "tasa_a": _tasa(fa), "tasa_b": _tasa(fb), "mismas_fichas": mismas, "suben": [], "bajan": [],
+            "algo_a": algo(fa), "algo_b": algo(fb)}
     if mismas:
         pa = {r["id"]: r for r in fa}
         for r in fb:

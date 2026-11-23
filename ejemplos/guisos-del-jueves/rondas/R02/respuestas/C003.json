@@ -1,0 +1,13 @@
+{
+  "id": "C003",
+  "intencion": 2,
+  "motivo_codigo": "precio",
+  "motivo": "Con un solo sueldo de unos 25.000 € y ya pagando a la cuidadora, 189 € al mes es mucho dinero extra. Me gusta que no haya permanencia, pero no sé si mi madre se lo come ni si la cuidadora ya le cocina.",
+  "objecion": "189 € al mes es un pellizco que no me sale, y encima ya pago a una persona que, entre otras cosas, le hace de comer. No me dicen si hay que calentarlo ni si se puede cambiar el menú, ni si llegan a donde vive mi padre.",
+  "que_me_haria_cambiar": "Que costase bastante menos, unos 120 € al mes, o que me demostrasen que me ahorro horas de la cuidadora y así sale a cuenta. Y saber con claridad zona de reparto y cómo se calienta.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 50,
+  "precio_ganga": 95,
+  "precio_caro": 150,
+  "precio_demasiado_caro": 200
+}

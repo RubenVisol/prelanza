@@ -1,0 +1,13 @@
+{
+  "id": "C015",
+  "intencion": 2,
+  "motivo_codigo": "precio",
+  "motivo": "Con un solo sueldo y la cuidadora que ya pago, 189 € más al mes me pesan mucho. Y no sé si la cuidadora ya le cocina algo, así que lo estaría pagando dos veces.",
+  "objecion": "No me cuadra con lo que ya gasto: si la cuidadora ya le da de comer, esto es un gasto de más. Además 10 raciones no cubren toda la semana, no sé si le gustarían ni si se las comería, y me da miedo pagar cada mes por comida que acabe en la basura. Tampoco sé quién las recibe un jueves, cómo se guardan ni cómo se calientan.",
+  "que_me_haria_cambiar": "Poder probar una semana suelta sin suscripción, saber cómo llegan, cuánto trae cada ración y que se puede cancelar cuando quiera, y que el precio bajara a unos 120-130 € o sustituyera de verdad parte de lo que ya le pago a la cuidadora.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 110,
+  "precio_caro": 160,
+  "precio_demasiado_caro": 210
+}

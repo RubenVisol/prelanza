@@ -1,0 +1,13 @@
+{
+  "id": "C005",
+  "intencion": 4,
+  "motivo_codigo": "confianza",
+  "motivo": "Los 29 € de la primera semana sí los pagaría para probar, porque estoy agotada y mi madre ha adelgazado. Pero de entrada no me fío de dejar su comida en manos de alguien que no conozco, y hoy no tengo datos para decidir.",
+  "objecion": "¿Y si un jueves no llega y mi madre se queda sin nada? Dicen que al día siguiente lo traen, pero ella estaría toda la semana sin comida. Tampoco sé si mi madre va a querer comerlo, ni quién lo trae, ni qué lleva cada plato.",
+  "que_me_haria_cambiar": "Saber quién lo entrega y poder avisar a mi madre antes. Ver ingredientes y cómo se calientan los platos. Que me digan qué pasa con el fin de semana. Una opinión real de otra hija con una madre mayor.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 120,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}

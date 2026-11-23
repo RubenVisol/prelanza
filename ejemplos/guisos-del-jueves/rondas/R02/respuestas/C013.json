@@ -1,0 +1,13 @@
+{
+  "id": "C013",
+  "intencion": 4,
+  "motivo_codigo": "confianza",
+  "motivo": "Mi padre cena un yogur casi todas las noches y eso me tiene preocupado, así que la necesidad es real. Los 29 € de la semana de prueba los arriesgaría, pero no me fío todavía de que la comida no sea industrial.",
+  "objecion": "Que sean raciones pequeñas y sepan a comida de catering, y que a mi padre no le guste y yo haya pagado para nada. Tampoco sé quién cocina ni de dónde sale: no pone nada de la empresa.",
+  "que_me_haria_cambiar": "Saber quién cocina y dónde, ver fotos reales de las raciones y los ingredientes, y poder probar un par de platos antes. Y que me confirmen que tras la semana de prueba no me cobran los 189 € solos.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 90,
+  "precio_ganga": 130,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 320
+}

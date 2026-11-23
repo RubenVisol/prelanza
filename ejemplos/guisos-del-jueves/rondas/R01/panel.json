@@ -1,0 +1,114 @@
+{
+ "ronda": "R01",
+ "n": 20,
+ "semilla": 7,
+ "semilla_heredada": false,
+ "cliente": {
+  "negocio": "Guisos del Jueves (negocio inventado)",
+  "objetivo": "Hijos e hijas de 40 a 62 años, en Madrid, con un padre o una madre mayor que vive solo y ya no cocina bien",
+  "moneda": "€",
+  "etiqueta_ingresos": "Ingresos del hogar",
+  "edad": [
+   40,
+   62
+  ],
+  "compradores_libres": 0.2,
+  "segmentos": [
+   {
+    "nombre": "Hogar con dos sueldos medios",
+    "peso": 0.45,
+    "ingresos": [
+     38000,
+     62000
+    ]
+   },
+   {
+    "nombre": "Hogar con un solo sueldo",
+    "peso": 0.3,
+    "ingresos": [
+     22000,
+     38000
+    ]
+   },
+   {
+    "nombre": "Hogar acomodado",
+    "peso": 0.25,
+    "ingresos": [
+     62000,
+     110000
+    ]
+   }
+  ],
+  "comportamientos": [
+   {
+    "nombre": "Va a casa de su madre dos veces por semana a llevarle táperes",
+    "peso": 0.25,
+    "como": "Lo hace ella misma los domingos y le cuesta soltarlo, aunque está agotada."
+   },
+   {
+    "nombre": "Vive lejos y lo organiza todo por teléfono",
+    "peso": 0.2,
+    "como": "Paga por lo que le quite una preocupación, si se fía."
+   },
+   {
+    "nombre": "Lo decide con sus hermanos",
+    "peso": 0.2,
+    "como": "Nada que cueste dinero cada mes sin hablarlo en el grupo de WhatsApp de la familia."
+   },
+   {
+    "nombre": "Ya paga una ayuda a domicilio",
+    "peso": 0.15,
+    "como": "Compara cualquier gasto nuevo con lo que ya le cuesta la cuidadora."
+   },
+   {
+    "nombre": "Desconfía de las suscripciones",
+    "peso": 0.2,
+    "como": "Se dio de baja de dos y le costó; prefiere pagar cada vez."
+   }
+  ],
+  "objeciones": [
+   {
+    "texto": "¿Y si un jueves no llega la comida y mi madre se queda sin nada?",
+    "fuente": "reseña",
+    "url": "https://uk.trustpilot.com/reviews/6681773237bd1bc0fb3155a2",
+    "peso": 3.0
+   },
+   {
+    "texto": "Estas suscripciones luego no hay quien las cancele y te siguen cobrando",
+    "fuente": "reseña",
+    "url": "https://uk.trustpilot.com/reviews/690b8d927b06ba471926fe99",
+    "peso": 2.0
+   },
+   {
+    "texto": "Seguro que las raciones son pequeñas y saben a comida industrial",
+    "fuente": "reseña",
+    "url": "https://uk.trustpilot.com/reviews/679bb49c1c5448ca99abd635",
+    "peso": 1.0
+   },
+   {
+    "texto": "Si hay un problema, nadie contesta",
+    "fuente": "reseña",
+    "url": "https://uk.trustpilot.com/reviews/6a6ce34b03c24c92a8c37a88",
+    "peso": 1.0
+   },
+   {
+    "texto": "Mi padre no va a querer comer nada que no haya hecho él o mi madre",
+    "fuente": "suposicion",
+    "peso": 2.0
+   },
+   {
+    "texto": "Tiene que comer sin sal y con el azúcar controlado, y eso no lo veo",
+    "fuente": "suposicion",
+    "peso": 1.0
+   }
+  ],
+  "contexto": [
+   "tu madre tiene 84 años y ha adelgazado este año",
+   "tu padre enviudó hace dos y cena un yogur casi todas las noches",
+   "trabajas a jornada completa y tienes dos hijos adolescentes",
+   "el médico le ha dicho a tu madre que coma con menos sal",
+   "tu hermano vive en otra ciudad y tú eres quien se ocupa"
+  ]
+ },
+ "pitch": "Guisos del Jueves: comida casera para tus padres.\nCada jueves llevamos a su casa 10 raciones de guisos caseros para toda la semana: lentejas, pollo en pepitoria, merluza en salsa verde, albóndigas.\nCocinado esa misma semana en Madrid, sin conservantes.\n189 € al mes. Suscripción mensual."
+}

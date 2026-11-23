@@ -1,0 +1,13 @@
+{
+  "id": "C016",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Los domingos me matan, así que lo de quitarme los táperes me tienta, y 29 € por probar una semana no es nada. Pero es la comida de mi madre y no me fío de algo que no he visto, así que me lo pensaría.",
+  "objecion": "¿Y si un jueves no llega la comida y mi madre se queda sin nada? Dicen que al día siguiente la llevan, pero ese día mi madre no come y yo me entero tarde. Tampoco sé si ella se va a comer lo de otra persona, ni qué lleva cada plato, ni si están bien de sal para su tensión.",
+  "que_me_haria_cambiar": "Ver el menú de una semana entera con ingredientes, que me aclaren la zona de reparto y qué pasa si mi madre no abre la puerta, y que mi madre lo pruebe. Si los primeros dos jueves llega todo bien, seguiría.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 130,
+  "precio_caro": 240,
+  "precio_demasiado_caro": 330
+}

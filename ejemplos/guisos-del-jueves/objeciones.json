@@ -1,0 +1,11 @@
+{
+  "nota": "Las reseñas son de Wetaca en Trustpilot (uk.trustpilot.com/review/wetaca.com, consultada el 23-11-2026): un servicio real de comida preparada por suscripción. Son pocas y de la página en inglés; sirven para saber de qué se queja la gente de este tipo de servicio, no para juzgar a esa empresa.",
+  "objeciones": [
+    {"texto": "¿Y si un jueves no llega la comida y mi madre se queda sin nada?", "fuente": "reseña", "url": "https://uk.trustpilot.com/reviews/6681773237bd1bc0fb3155a2", "veces": 3},
+    {"texto": "Estas suscripciones luego no hay quien las cancele y te siguen cobrando", "fuente": "reseña", "url": "https://uk.trustpilot.com/reviews/690b8d927b06ba471926fe99", "veces": 2},
+    {"texto": "Seguro que las raciones son pequeñas y saben a comida industrial", "fuente": "reseña", "url": "https://uk.trustpilot.com/reviews/679bb49c1c5448ca99abd635", "veces": 1},
+    {"texto": "Si hay un problema, nadie contesta", "fuente": "reseña", "url": "https://uk.trustpilot.com/reviews/6a6ce34b03c24c92a8c37a88", "veces": 1},
+    {"texto": "Mi padre no va a querer comer nada que no haya hecho él o mi madre", "fuente": "suposicion", "veces": 2},
+    {"texto": "Tiene que comer sin sal y con el azúcar controlado, y eso no lo veo", "fuente": "suposicion", "veces": 1}
+  ]
+}

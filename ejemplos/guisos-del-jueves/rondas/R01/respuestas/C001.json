@@ -1,0 +1,13 @@
+{
+  "id": "C001",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me quita una preocupación, que es lo que yo pago, y el precio no me asusta. Pero a mi madre el médico le ha dicho poca sal y aquí no dicen nada de eso, así que no sé si le sirve.",
+  "objecion": "No pone nada de sal ni de si hay opciones para dieta. Y no sé cómo son las raciones ni quién me asegura que no es comida industrial con otro nombre. Si se la dan mal a mi madre y yo estoy lejos, no me entero.",
+  "que_me_haria_cambiar": "Que dijeran claramente que se puede pedir sin sal o con poca sal, cuánto pesa cada ración, y poder probar una semana sin compromiso y sin permanencia.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 80,
+  "precio_ganga": 130,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}

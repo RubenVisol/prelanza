@@ -1,0 +1,13 @@
+{
+  "id": "C003",
+  "intencion": 2,
+  "motivo_codigo": "precio",
+  "motivo": "Con un solo sueldo y unos 25.000 € al año en casa, 189 € al mes es un pellizco, y ya pago a la cuidadora, así que lo comparo con eso y no me sale. Además, las suscripciones luego no hay quien las cancele.",
+  "objecion": "Me cuesta casi lo mismo que otra ayuda más y no sé si puedo darme de baja cuando quiera, ni si a mi padre le va a gustar lo que le llevan.",
+  "que_me_haria_cambiar": "Un precio bastante más bajo, poder probar una semana sin compromiso y ver clarísimo que se cancela con un mensaje, sin permanencia.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 35,
+  "precio_ganga": 70,
+  "precio_caro": 120,
+  "precio_demasiado_caro": 170
+}

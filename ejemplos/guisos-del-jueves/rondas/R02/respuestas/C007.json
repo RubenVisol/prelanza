@@ -1,0 +1,13 @@
+{
+  "id": "C007",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "La prueba de 29 € y que no haya permanencia me gustan, y mi padre ahora casi solo cena un yogur, así que algo habría que hacer. Pero no sé si de verdad le va a sentar bien ni si se lo va a comer, y hoy no sacaría la tarjeta sin hablarlo con él.",
+  "objecion": "Mi padre tiene que comer sin sal y con el azúcar controlado, y aquí solo pone que hay menú bajo en sal y sin azúcar añadido. No sé quién lo prepara, si lo ha mirado alguien que entienda de dieta, ni si a mi padre le va a gustar o lo dejará en la nevera.",
+  "que_me_haria_cambiar": "Ver el menú real de una semana bajo en sal con ingredientes y gramos de sal, saber quién cocina y que lo ha revisado un dietista o un médico, y que mi padre pruebe un par de platos antes de pagar.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 130,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 300
+}

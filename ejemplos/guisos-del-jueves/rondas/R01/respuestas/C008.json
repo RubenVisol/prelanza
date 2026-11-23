@@ -1,0 +1,13 @@
+{
+  "id": "C008",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "La idea me suena bien y 189 € por tantas raciones no me parece disparatado, pero no sé quiénes son ni qué pasa si un jueves no llegan. Y algo que se paga cada mes lo tengo que hablar con mis hermanos antes.",
+  "objecion": "¿Y si un jueves no llega la comida y mi madre se queda sin nada? Aquí no pone qué pasa si falla una entrega, ni si puedo darme de baja cuando quiera, ni cómo se las calienta mi madre sola.",
+  "que_me_haria_cambiar": "Una prueba de una semana sin permanencia, garantía clara si falla una entrega (reposición ese mismo día o devolución), saber cómo viene envasado y cómo se calienta, y que mis hermanos den el visto bueno en el grupo.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 60,
+  "precio_ganga": 110,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}
