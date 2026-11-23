@@ -1,0 +1,13 @@
+{
+  "id": "C005",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me quitaría trabajo de los domingos y mi madre está perdiendo peso, así que me interesa. Pero es dejar la comida de mi madre en manos de alguien que no conozco, y no sé nada de cómo entregan ni si ella se lo va a comer.",
+  "objecion": "¿Y si un jueves no llega la comida y mi madre se queda sin nada? No dicen quién entrega, a qué hora, ni qué pasa si ella no está o no abre la puerta. Tampoco sé si los guisos son blandos y de ración suficiente para una mujer de 84 años que casi no come.",
+  "que_me_haria_cambiar": "Una primera semana de prueba sin permanencia, con franja horaria y persona de entrega conocidas, un aviso a mí si no llega y la opción de cancelar o pausar cuando quiera. Que me dejen ver las raciones y que mi madre las pruebe antes de suscribirme.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 70,
+  "precio_ganga": 120,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 290
+}

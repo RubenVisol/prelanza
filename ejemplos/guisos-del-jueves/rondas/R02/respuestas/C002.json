@@ -1,0 +1,13 @@
+{
+  "id": "C002",
+  "intencion": 4,
+  "motivo_codigo": "necesidad",
+  "motivo": "Mi padre cena un yogur casi todas las noches desde que enviudó y eso me tiene mal; 29 € por probar una semana me parece poco riesgo. Pero antes tendría que hablarlo con él, no lo pido hoy sin saber si lo va a comer.",
+  "objecion": "No sé si mi padre se lo va a comer de verdad o si lo dejará en la nevera; no dice cómo se calienta ni si es fácil para él, y los 189 € al mes son una cuota recurrente, que es justo lo que me da alergia, aunque se cancele con un WhatsApp.",
+  "que_me_haria_cambiar": "Que mi padre me dijera que sí quiere probarlo, y saber cómo se calienta, qué lleva cada plato y quién es la empresa. Poder pagar semana a semana sin pasar a cuota mensual me haría decir que sí ya.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 60,
+  "precio_ganga": 130,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 320
+}

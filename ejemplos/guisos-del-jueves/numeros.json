@@ -1,0 +1,28 @@
+{
+  "negocio": "Guisos del Jueves (negocio inventado)",
+  "unidad": "cliente",
+  "moneda": "€",
+  "precio_mes": 189,
+  "costes_por_cliente_mes": [
+    {"concepto": "Ingredientes (40 raciones)", "importe": 76, "estimado": true},
+    {"concepto": "Envases", "importe": 12, "estimado": true},
+    {"concepto": "Reparto (4 entregas)", "importe": 16, "estimado": true},
+    {"concepto": "Comisión de la pasarela de pago", "importe": 3.8, "estimado": true}
+  ],
+  "horas_por_cliente_mes": 1.5,
+  "coste_hora": 14,
+  "horas_disponibles_mes": 160,
+  "costes_fijos_mes": [
+    {"concepto": "Alquiler de cocina compartida", "importe": 650, "estimado": true},
+    {"concepto": "Seguros y gestoría", "importe": 180, "estimado": true},
+    {"concepto": "Web y herramientas", "importe": 60, "estimado": true}
+  ],
+  "inversion_inicial": [
+    {"concepto": "Registro sanitario y equipamiento", "importe": 2500, "estimado": true},
+    {"concepto": "Web y primeros anuncios", "importe": 1000, "estimado": true}
+  ],
+  "captacion": {"coste_por_cliente": 90},
+  "baja_mensual": 0.07,
+  "clientes_iniciales": 0,
+  "clientes_nuevos_por_mes": [4, 6, 8, 8, 10, 10, 10, 10, 10, 10, 10, 10]
+}

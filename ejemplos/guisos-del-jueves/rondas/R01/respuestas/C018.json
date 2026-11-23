@@ -1,0 +1,13 @@
+{
+  "id": "C018",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Mi padre cena un yogur casi todas las noches y eso me preocupa, así que la necesidad existe. Pero 189 € al mes es mucho con un solo sueldo y ya pago a la cuidadora, y no sé si él lo va a calentar y comérselo.",
+  "objecion": "No sé si mi padre se va a comer esas raciones, porque ni siquiera cena bien ahora. Tampoco sé quién las calienta, si puedo probar un mes sin compromiso ni cómo se cancela. Y 189 € lo comparo con lo que ya me cuesta la cuidadora.",
+  "que_me_haria_cambiar": "Una prueba barata de una semana o dos, sin permanencia y con cancelación fácil, para ver si él las come. Que me dijeran cómo se conservan y cómo se calientan, y quién es la empresa.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 60,
+  "precio_ganga": 120,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}

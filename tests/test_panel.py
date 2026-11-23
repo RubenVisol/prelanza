@@ -114,6 +114,21 @@ class Rondas(unittest.TestCase):
         self.assertIn("Sin calibrar", texto)
         self.assertIn("Dudas que no estaban en tu lista", texto)
 
+    def test_cuenta_quien_compraria_algo_aunque_no_pague_hoy(self):
+        """Con una prueba barata en el pitch, muchos dicen 4 pero comprarían la prueba: tiene que verse."""
+        panel.iniciar(self.d, CLIENTE, PITCH, 10, 7)
+        rd, _, _, fichas = panel.cargar(self.d)
+        for i, f in enumerate(fichas):
+            with open(os.path.join(rd, "respuestas", f["id"] + ".json"), "w", encoding="utf-8") as fh:
+                json.dump({"id": f["id"], "intencion": 4, "motivo_codigo": "confianza", "motivo": "m",
+                           "compras_primer_mes": 1 if i < 6 else 0}, fh)
+        _, res = panel.recuento(self.d)
+        self.assertEqual(res["compran"], 0)
+        self.assertEqual(res["algo_primer_mes"], 6)
+        texto = panel.resultados_md(res)
+        self.assertIn("6 de 10 dicen que comprarían algo el primer mes", texto)
+        self.assertIn("Nadie pagaría hoy.", texto)
+
     def test_el_probablemente_si_no_cuenta_como_compra(self):
         panel.iniciar(self.d, CLIENTE, PITCH, 10, 7)
         responder(self.d, lambda f: 4)

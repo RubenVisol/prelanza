@@ -1,0 +1,13 @@
+{
+  "id": "C020",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me suena bien y mi madre está agotada, pero con un solo sueldo y dos chicos 189 al mes no es poco, y no sé si ella aceptaría soltar sus guisos de los domingos. Pagaría la semana de prueba antes que comprometerme a nada más.",
+  "objecion": "¿Y si un jueves no llega la comida y mi madre se queda sin nada? Aunque no la pague, ella se queda sin comer esa semana, y no sé quién es la persona que entra en su casa ni si a mi madre le va a gustar.",
+  "que_me_haria_cambiar": "Que mi madre probara una semana y dijera que está rica, saber quién es la persona que entra en su casa y qué pasa si no hay nadie en casa a esa hora, y ver cómo es la comida de verdad (más que el menú escrito).",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 90,
+  "precio_ganga": 130,
+  "precio_caro": 210,
+  "precio_demasiado_caro": 280
+}

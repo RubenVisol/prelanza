@@ -1,0 +1,13 @@
+{
+  "id": "C008",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Me gusta que no haya permanencia y que la primera semana sean 29 €, pero es mi madre y no la conozco de nada a esta empresa. Y 189 € al mes no es para decidirlo yo sola, lo tengo que hablar en el grupo con mis hermanos.",
+  "objecion": "¿Y si un jueves no llega la comida y mi madre se queda sin nada? Que me devuelvan la semana no le da de comer a ella ese día, y yo trabajo todo el día y no puedo ir corriendo.",
+  "que_me_haria_cambiar": "Que mis hermanos digan que sí, y saber quién es el que entrega y qué hacen si mi madre no abre la puerta o no está. Probaría la semana de 29 € si me dicen cómo avisan y qué pasa si falla un jueves.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 80,
+  "precio_ganga": 140,
+  "precio_caro": 230,
+  "precio_demasiado_caro": 300
+}

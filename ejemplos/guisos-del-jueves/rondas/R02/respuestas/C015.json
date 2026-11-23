@@ -1,0 +1,13 @@
+{
+  "id": "C015",
+  "intencion": 3,
+  "motivo_codigo": "precio",
+  "motivo": "Con un solo sueldo y la cuidadora ya pagada, 189 € más al mes lo comparo directamente con lo que me cuesta ella, y se me va. La semana de prueba por 29 € sí me la plantearía, pero hoy no sé si mi padre se lo comería.",
+  "objecion": "Que pague 189 € al mes y mi padre deje la mitad en la nevera porque no le gusta o no se acuerda de calentarlo. Además no me dicen quién cocina, qué ingredientes llevan ni si mi cuidadora tendría que ocuparse de calentar y recoger, o sea que no sé si me quita trabajo o me lo añade.",
+  "que_me_haria_cambiar": "Poder probar la semana de 29 € con mi padre y ver que se lo come y que no me da más trabajo; y saber quién lo cocina, cómo se conserva y cómo se calienta.",
+  "compras_primer_mes": 1,
+  "precio_demasiado_barato": 80,
+  "precio_ganga": 120,
+  "precio_caro": 200,
+  "precio_demasiado_caro": 280
+}

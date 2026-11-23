@@ -1,0 +1,13 @@
+{
+  "id": "C019",
+  "intencion": 2,
+  "motivo_codigo": "costumbre",
+  "motivo": "Mi padre no va a querer comer nada que no haya hecho él o mi madre, y yo no voy a pagar 189 € al mes por comida que acabe en la basura. Además, aunque digan sin permanencia, es una cuota mensual y yo con las suscripciones ya me quemé dos veces.",
+  "objecion": "Que mi padre no se la coma. Si no le gusta el sabor o le parece que no es lo suyo, tiro el dinero, y no sé si el menú blando o bajo en sal sabe a algo. Tampoco sé quién cocina ni en qué cocina, ni si de verdad le sientan bien las raciones.",
+  "que_me_haria_cambiar": "Que mi padre probara algo antes y dijera él que está bueno, por ejemplo una muestra suelta de un plato por poco dinero, y poder pedir por semanas sueltas sin cuota mensual. Saber quién cocina y ver el local también ayudaría.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 80,
+  "precio_ganga": 120,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}

@@ -1,0 +1,13 @@
+{
+  "id": "C011",
+  "intencion": 3,
+  "motivo_codigo": "confianza",
+  "motivo": "Mi madre ha adelgazado y yo estoy agotada de los táperes, así que la idea me llama. Pero 189 al mes es mucho con un solo sueldo, y no sé si ella va a querer comer comida de desconocidos.",
+  "objecion": "Que mi madre no se lo coma y yo esté pagando 189 € al mes por comida a la basura, además de no saber quién cocina ni cómo, ni si de verdad está buena y es lo bastante blanda y con poca sal para ella.",
+  "que_me_haria_cambiar": "Que mi madre lo probara y me dijera que le gusta, saber quién cocina y dónde, y poder pedir menos raciones por semana para que me salga más barato.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 50,
+  "precio_ganga": 100,
+  "precio_caro": 170,
+  "precio_demasiado_caro": 230
+}

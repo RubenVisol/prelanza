@@ -1,0 +1,13 @@
+{
+  "id": "C002",
+  "intencion": 3,
+  "motivo_codigo": "costumbre",
+  "motivo": "Mi padre cena un yogur casi todas las noches y eso me tiene mal, así que el problema es real y me lo planteo. Pero es una suscripción, me costó darme de baja de dos y prefiero pagar cada vez; hoy no saco la tarjeta.",
+  "objecion": "Que me atan a una suscripción mensual y no sé cómo se cancela. Tampoco sé si mi padre se lo va a comer, ni si 10 raciones son por semana o al mes. Los jueves tendría que estar alguien en casa para abrir. Y no dice nada de cómo se conservan ni cómo se calientan.",
+  "que_me_haria_cambiar": "Poder pedir una sola entrega sin compromiso, o probar una semana suelta. Que me digan claro cómo se cancela, sin permanencia. Que me aclaren qué entra en cada ración y cómo llega, para ver si mi padre lo aceptaría.",
+  "compras_primer_mes": 0,
+  "precio_demasiado_barato": 60,
+  "precio_ganga": 110,
+  "precio_caro": 220,
+  "precio_demasiado_caro": 300
+}
