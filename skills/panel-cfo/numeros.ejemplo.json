@@ -1,0 +1,26 @@
+{
+  "negocio": "Estudio Norte (ejemplo inventado)",
+  "unidad": "cliente",
+  "moneda": "€",
+  "precio_mes": 490,
+  "costes_por_cliente_mes": [
+    {"concepto": "Créditos de vídeo y voz", "importe": 45, "estimado": true},
+    {"concepto": "Comisión de la pasarela de pago", "importe": 9.8}
+  ],
+  "horas_por_cliente_mes": 4,
+  "coste_hora": 25,
+  "horas_disponibles_mes": 80,
+  "costes_fijos_mes": [
+    {"concepto": "Herramientas y suscripciones", "importe": 320},
+    {"concepto": "Gestoría", "importe": 90}
+  ],
+  "inversion_inicial": [
+    {"concepto": "Web y vídeos de muestra", "importe": 600},
+    {"concepto": "Primer mes de anuncios", "importe": 900}
+  ],
+  "captacion": {"gasto_mes": 900, "clientes_nuevos_mes": 2},
+  "baja_mensual": 0.08,
+  "cuota_alta": 0,
+  "clientes_iniciales": 0,
+  "clientes_nuevos_por_mes": [1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+}

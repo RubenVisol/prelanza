@@ -1,0 +1,8 @@
+{
+  "nota": "Ejemplo de FORMA. Las objeciones de tipo reseña llevan siempre la url real de donde salen: aquí no hay ninguna porque no se inventan reseñas.",
+  "objeciones": [
+    {"texto": "Eso lo hago yo con ChatGPT", "fuente": "dato-propio", "origen": "llamadas de venta de octubre", "veces": 9},
+    {"texto": "No quiero salir yo en vídeo", "fuente": "entrevista", "origen": "conversación con dos dentistas", "veces": 2},
+    {"texto": "Es mucho dinero todos los meses", "fuente": "suposicion", "veces": 1}
+  ]
+}
