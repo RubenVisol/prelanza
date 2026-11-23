@@ -1,0 +1,34 @@
+{
+  "negocio": "Estudio Norte (ejemplo inventado: pack mensual de vídeos para clínicas dentales)",
+  "objetivo": "Dueños de clínicas dentales pequeñas, de 1 a 3 sillones, que llevan ellos mismos las redes o no las llevan",
+  "moneda": "€",
+  "etiqueta_ingresos": "Factura la clínica",
+  "edad": [34, 62],
+  "compradores_libres": 0.2,
+  "segmentos": [
+    {"nombre": "Clínica de un solo dentista", "peso": 0.5, "ingresos": [120000, 260000]},
+    {"nombre": "Clínica con 2 o 3 dentistas", "peso": 0.35, "ingresos": [260000, 600000]},
+    {"nombre": "Clínica recién abierta", "peso": 0.15, "ingresos": [60000, 140000]}
+  ],
+  "comportamientos": [
+    {"nombre": "Lo decide todo solo", "peso": 0.3, "como": "Si le convence, paga esa semana; si duda, no vuelve a mirar."},
+    {"nombre": "Lo consulta con su socio o su pareja", "peso": 0.2, "como": "Nada por encima de 300 al mes sin hablarlo en casa o en la clínica."},
+    {"nombre": "Ya le han timado con marketing", "peso": 0.2, "como": "Pagó a una agencia, no vio pacientes nuevos y ahora pide pruebas."},
+    {"nombre": "Compara tres presupuestos", "peso": 0.15, "como": "Pide precio a varios y elige el del medio."},
+    {"nombre": "Cree que puede hacerlo él", "peso": 0.15, "como": "Ha probado herramientas de IA y piensa que con una tarde lo saca."}
+  ],
+  "objeciones": [
+    {"texto": "Eso lo hago yo con ChatGPT", "fuente": "dato-propio", "origen": "me lo dicen casi todos en las llamadas", "peso": 3},
+    {"texto": "Ya pagué a una agencia y no trajo ni un paciente", "fuente": "suposicion", "peso": 2},
+    {"texto": "No quiero salir yo en vídeo", "fuente": "suposicion", "peso": 2},
+    {"texto": "No tengo tiempo para grabar nada", "fuente": "suposicion", "peso": 2},
+    {"texto": "¿Cuántos pacientes nuevos me trae esto?", "fuente": "suposicion", "peso": 2},
+    {"texto": "Es mucho dinero todos los meses", "fuente": "suposicion", "peso": 1}
+  ],
+  "contexto": [
+    "atiendes pacientes de nueve a ocho y miras el móvil entre uno y otro",
+    "tu recepcionista es quien publica en Instagram cuando se acuerda",
+    "la clínica de la calle de al lado ha empezado a hacer anuncios",
+    "llevas dos meses con huecos en la agenda de las tardes"
+  ]
+}
