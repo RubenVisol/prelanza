@@ -232,5 +232,24 @@ class Informe(Base):
             informe.reunir(d)
 
 
+class MotorApi(unittest.TestCase):
+    def test_saca_el_json_aunque_venga_con_texto(self):
+        motor = cargar("panel-embudo", "motor_api.py")
+        self.assertEqual(motor._json_de('Aquí va: {"id": "C001", "pasos": {}} fin'), {"id": "C001", "pasos": {}})
+        with self.assertRaises(ValueError):
+            motor._json_de("sin json")
+
+    def test_sin_clave_no_arranca(self):
+        motor = cargar("panel-embudo", "motor_api.py")
+        viejo = {k: os.environ.pop(k, None) for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_KEY_FILE")}
+        try:
+            with self.assertRaises(SystemExit):
+                motor.Cliente("claude-sonnet-5-5")
+        finally:
+            for k, v in viejo.items():
+                if v is not None:
+                    os.environ[k] = v
+
+
 if __name__ == "__main__":
     unittest.main()

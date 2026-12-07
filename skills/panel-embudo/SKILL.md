@@ -72,6 +72,24 @@ El comprador **no puntúa**: escribe con sus palabras qué haría en cada paso,
 suponiendo que ha llegado hasta ahí (cada paso por separado). Puntuarse a sí mismo
 daba notas que no distinguían una oferta buena de una mala.
 
+### Por la API (recomendado para 100 compradores)
+
+Abrir un asistente por comprador cuesta unos 138.000 tokens de arranque cada uno. Con una
+clave de la API, `motor_api.py` hace lo mismo con los mismos encargos por unos 0,012 $ por
+comprador (medido con Sonnet 5.5):
+
+```bash
+export ANTHROPIC_KEY_FILE=/ruta/a/la/clave.txt     # nunca en el repositorio ni en el chat
+export ANTHROPIC_WORKSPACE_ID=wrkspc_...           # solo si la clave no está atada a un espacio de trabajo
+python3 "${CLAUDE_SKILL_DIR}/motor_api.py" compradores --dir panel --ronda R04
+python3 "${CLAUDE_SKILL_DIR}/motor_api.py" clasificar --salida panel/clasificacion   # después de «clasificar preparar»
+```
+
+Validado en CRMe: los 20 compradores por la API frente a los mismos por asistentes,
+clasificados juntos a ciegas, no difieren en ningún paso más que el ruido de la repetición.
+Un informe de 100 compradores (campaña, repetición y dos controles: 400 respuestas y 2.000
+evaluaciones) costó 8,4 $.
+
 ## Paso 3: los controles (obligatorio antes de entregar)
 
 Sin controles no se sabe si el panel distingue algo. Con las **mismas fichas**

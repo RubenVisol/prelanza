@@ -590,6 +590,9 @@ def resultados_md(res):
 
 
 # ── comparar ────────────────────────────────────────────────────────────────────
+DIF_MINIMA = 0.3  # por debajo de 0,3 puntos de media, una diferencia no se cuenta aunque sea constante
+
+
 def _signos(suben, bajan):
     """Prueba de los signos a dos colas."""
     n = suben + bajan
@@ -625,7 +628,7 @@ def comparar(d, a=None, b=None, d_b=None):
         azar = _signos(suben, bajan)
         pasos.append({"clave": k, "nombre": NOMBRE[k], "media_antes": sum(xa) / n, "media_despues": sum(xb) / n,
                       "diferencia_media": (sum(xb) - sum(xa)) / n, "suben": suben, "bajan": bajan, "igual": n - suben - bajan,
-                      "probabilidad_de_azar": azar, "se_nota": azar < 0.05,
+                      "probabilidad_de_azar": azar, "se_nota": azar < 0.05 and abs(sum(xb) - sum(xa)) / n >= DIF_MINIMA,
                       "si_o_probable_antes": sum(1 for x in xa if x >= 3.5), "si_o_probable_despues": sum(1 for x in xb if x >= 3.5)})
     out = {"antes": a, "despues": b, "otra_carpeta": os.path.abspath(d_b) if d_b else None, "n": n, "pasos": pasos}
     if d_b is None:

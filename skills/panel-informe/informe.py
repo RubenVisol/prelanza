@@ -161,7 +161,13 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         rep = None  # no es una repetición de la misma campaña
     positivo = positivo or os.path.join(d, "controles", "positivo")
     negativo = negativo or os.path.join(d, "controles", "negativo")
-    pos, neg = _resultados(positivo), _resultados(negativo)
+    def _control(dc):
+        for r in reversed(rondas_embudo(dc)):
+            x = _resultados(dc, r)
+            if x and x.get("respondieron") == res.get("respondieron"):
+                return x
+        return _resultados(dc)
+    pos, neg = _control(positivo), _control(negativo)
     med = _medias(medias)
     hall = _json(os.path.join(d, "hallazgos.json"), {}) or {}
     mercado = _json(os.path.join(d, "mercado.json"))
@@ -318,8 +324,10 @@ def _signos(a, b):
                 elif cb[i][k] < c[k]:
                     baja += 1
         m = sube + baja
+        comunes = [i for i in ca if i in cb and ca[i].get(k) is not None and cb[i].get(k) is not None]
+        dif = (sum(cb[i][k] for i in comunes) - sum(ca[i][k] for i in comunes)) / len(comunes) if comunes else 0
         pv = min(1.0, 2 * sum(comb(m, j) for j in range(0, min(sube, baja) + 1)) / 2 ** m) if m else 1.0
-        out.append({"clave": k, "sube": sube, "baja": baja, "p": pv, "se_nota": pv < 0.05})
+        out.append({"clave": k, "sube": sube, "baja": baja, "p": pv, "dif": dif, "se_nota": pv < 0.05 and abs(dif) >= 0.3})
     return out
 
 
@@ -923,10 +931,10 @@ def texto_fiabilidad(d):
     if "positivo" in comp and "negativo" in comp:
         sp = sum(1 for x in comp["positivo"] if x["se_nota"] and x["sube"] > x["baja"])
         sn = sum(1 for x in comp["negativo"] if x["se_nota"] and x["baja"] > x["sube"])
-        partes.append("Frente a la campaña, la buena sube con claridad en %d pasos y la mala baja con claridad en %d (prueba de los signos, menos de 1 vez de cada 20 por azar)." % (sp, sn))
+        partes.append("Frente a la campaña, la buena sube con claridad en %d pasos y la mala baja con claridad en %d (prueba de los signos: menos de 1 vez de cada 20 por azar y al menos 0,3 puntos de diferencia)." % (sp, sn))
     if f["ruido"] is not None:
         sr = sum(1 for x in comp.get("repeticion", []) if x["se_nota"])
-        partes.append("Repetida con los mismos compradores, la campaña se mueve como mucho %s puntos en un paso y %s en ningún paso de forma clara. Por debajo de medio punto, una diferencia no se cuenta como hallazgo." % (_n(f["ruido"], 2), "no cambia" if sr == 0 else "cambia en %d" % sr))
+        partes.append("Repetida con los mismos compradores, la campaña se mueve como mucho %s puntos en un paso y %s en ningún paso de forma clara. Una diferencia menor que ese margen no se cuenta como hallazgo." % (_n(f["ruido"], 2), "no cambia" if sr == 0 else "cambia en %d" % sr))
     a = f.get("acuerdo") or {}
     if a.get("exacto") is not None:
         partes.append("Dos evaluadores leyeron las %d respuestas sin saber de qué campaña eran y coincidieron en la nota exacta en el %s %% de los casos (a un punto, en el %s %%)." % (
@@ -1162,7 +1170,7 @@ def render_informe(d):
 <h3>Lo que este informe no dice</h3>
 <ul class="metodo"><li>No prevé ventas ni registros: los compradores simulados no son clientes. Las notas sirven para comparar versiones de la misma oferta y para encontrar dónde se rompe.</li>
 <li>No mide el coste real de un clic o de un registro: eso sale de la campaña real, y por eso se propone la prueba de 200 €.</li>
-<li>Con {n} compradores, una diferencia de menos de medio punto entre dos versiones no significa nada.</li>
+<li>Con {n} compradores, una diferencia de menos de 0,3 puntos entre dos versiones no se cuenta como cambio, aunque la prueba estadística la marque.</li>
 <li>No es asesoramiento financiero, legal ni fiscal.</li></ul>
 <h3>De dónde salen las medias del mercado</h3>{fuentes}
 <h3>Qué significa cada etiqueta</h3><p class="etiquetas">{tipos}</p>

@@ -51,7 +51,7 @@ class Repo(unittest.TestCase):
         self.assertIn("Permission is hereby granted", texto)
 
     def test_scripts_solo_libreria_estandar(self):
-        permitidos = {"argparse", "copy", "csv", "glob", "importlib", "json", "math", "os", "random", "re", "sys", "datetime", "html", "shutil", "subprocess"}
+        permitidos = {"argparse", "copy", "csv", "glob", "importlib", "json", "math", "os", "random", "re", "sys", "datetime", "html", "shutil", "subprocess", "concurrent", "time", "urllib"}
         for base, _, archivos in os.walk(os.path.join(RAIZ, "skills")):
             for a in archivos:
                 if a.endswith(".py"):
