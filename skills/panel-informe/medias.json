@@ -26,7 +26,7 @@
   },
   {
    "clave": "ctr",
-   "nombre": "De cada 100 que ven el anuncio, cuántos lo tocan",
+   "nombre": "De cada 100 que ven el anuncio, cuántos pinchan en él",
    "unidad": "%",
    "min": 0.3,
    "max": 4,
@@ -54,7 +54,7 @@
    "paso": 0.5,
    "media": 3.8,
    "tipo": "dato",
-   "rango_publicado": "Lo típico en páginas de software (mediana): 3,8 % (desde redes sociales de pago: 2,9 %); listas de espera: 2–5 % habitual, 5–8 % buena",
+   "rango_publicado": "Lo más típico en páginas de software: 3,8 % (si llegan desde anuncios en redes sociales: 2,9 %); listas de espera: lo habitual, de 2 a 5 de cada 100; una buena, de 5 a 8",
    "fuentes": [
     {
      "t": "Unbounce · Conversion Benchmark Report, SaaS",
@@ -87,7 +87,7 @@
    "paso": 1,
    "media": 40,
    "tipo": "supuesto",
-   "rango_publicado": "La cifra que se suele citar (62–63 %) es de gente que ya pidió una demo, no de una lista de espera. Aquí es un supuesto.",
+   "rango_publicado": "La cifra que se suele citar (62–63 %) es de gente que ya ha pedido una demostración, no de una lista de espera. Aquí es un supuesto.",
    "fuentes": [
     {
      "t": "RevenueHero · Demo hold rates por tipo de embudo (referencia, no equivalente)",
@@ -97,14 +97,14 @@
   },
   {
    "clave": "cierre",
-   "nombre": "De los que ven la videollamada, cuántos acaban pagando",
+   "nombre": "De los que hacen la videollamada, cuántos acaban pagando",
    "unidad": "%",
    "min": 5,
    "max": 50,
    "paso": 1,
    "media": 20,
    "tipo": "dato",
-   "rango_publicado": "Software para pymes: de 18,7 % (mediana de 18.400 demos) a 28–35 %",
+   "rango_publicado": "Software para pymes: de 18,7 % (lo más típico en 18.400 demostraciones) a 28–35 %",
    "fuentes": [
     {
      "t": "Visionary Marketing · B2B demo conversion statistics 2026",
@@ -125,7 +125,7 @@
    "paso": 1,
    "media": 20,
    "tipo": "simulado",
-   "rango_publicado": "La campaña no tiene precio. 20 € es lo más típico que pagarían como máximo las personas simulados.",
+   "rango_publicado": "La campaña no tiene precio. 20 € es lo más típico que pagarían como máximo las personas simuladas.",
    "fuentes": []
   },
   {

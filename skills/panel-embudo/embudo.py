@@ -39,7 +39,7 @@ import re
 import sys
 
 PASOS = [
-    ("clic", "Toca el anuncio", "Ve el anuncio haciendo scroll. ¿Lo toca para ver más?"),
+    ("clic", "Pincha en el anuncio", "Ve el anuncio haciendo scroll. ¿Pincha en él para ver más?"),
     ("registro", "Deja su email", "Está leyendo la página. ¿Deja su email?"),
     ("contacto", "Contesta al equipo", "Ya está en la lista y alguien del equipo le escribe. ¿Contesta?"),
     ("llamada", "Acepta la demostración", "Le proponen una demostración o una llamada. ¿La acepta?"),
@@ -191,7 +191,7 @@ Vas a pasar por {n_pasos} momentos. Contesta cada uno POR SEPARADO: da por hecho
 {bloques}
 No inventes nada del negocio que no esté escrito arriba. Si te falta un dato para decidir, dilo.
 
-En cada momento escribe, en primera persona y con tus palabras, qué haces exactamente y por qué, en una o dos frases. Nada de notas ni de puntuaciones: cuéntalo como se lo contarías a un amigo.
+En cada momento escribe, en primera persona y con tus palabras, qué haces exactamente y por qué, en una o dos frases. Nada de notas ni de puntuaciones: cuéntalo como se lo contarías a un amigo. Habla como habla la gente de tu país en la calle: si eres de España, en español de España (nada de expresiones de otros países ni traducidas del inglés).
 
 Crea el archivo {salida} con tu herramienta de escribir archivos (no te limites a imprimir la respuesta) y pon dentro SOLO este JSON, sin bloque de código ni nada más:
 {{
