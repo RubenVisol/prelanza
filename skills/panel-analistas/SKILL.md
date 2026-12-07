@@ -23,3 +23,7 @@ añade al PDF y al dashboard. En CRMe costó 0,43 $.
 Cómo leerlo: lo valioso no es la nota sino si los analistas llegan, por su cuenta, a lo
 mismo que el panel. Si un analista señala algo que el panel no vio (en CRMe, el permiso
 para escribir por WhatsApp), entra como aviso «sin verificar».
+
+El sector y el país de los analistas salen de `cliente.json`: el campo `sector` (por ejemplo,
+«cursos de fotografía para aficionados») y `mercado` (por defecto, España). Si no están, se usa
+el de la plantilla de `nuevo.py`; sin plantilla, «software y servicios a pymes».

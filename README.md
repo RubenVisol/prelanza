@@ -1,17 +1,48 @@
 # Panel de compradores
 
-Nueve skills de Claude, en español, para evaluar una oferta antes de gastar dinero
-en ella. Gratis, licencia MIT, sin registro, sin claves, sin conectar nada.
+Una máquina en español para evaluar una oferta, un lanzamiento, un curso o una lista de espera
+antes de gastar dinero en anuncios. Diez skills de Claude y sus scripts, licencia MIT.
 
-Le cuentas qué vendes, a quién y a cuánto. Busca de qué se queja la gente de
-verdad, pone tu oferta delante de un panel de compradores simulados, comprueba el
-precio, hace los números de un servicio de cuota mensual y termina con un
-veredicto calculado y el test barato con gente real que lo confirma o lo tumba.
+Le das la oferta, el público y los textos de la campaña. Te devuelve una **radiografía de
+lanzamiento**: un PDF y un dashboard con semáforo, el paso exacto en el que se rompe el
+embudo, lo que la gente odia de la competencia, la nota de cinco analistas independientes, las
+cuentas del presupuesto, los cambios por orden de importancia, un prompt listo para pegar en la
+IA con la que se hizo la campaña y, si se quiere, el antes y después de la campaña corregida.
 
-**Lo que no hace: decirte si tu negocio es rentable.** Ningún panel simulado puede.
-Te dice por qué te dirían que no, si las cuentas se sostienen sobre el papel y qué
-comprobar con gente real antes de gastar. Lo máximo que dice el veredicto es
-«Listo para un test real».
+**Lo que no hace: decirte si vas a vender.** Ningún panel simulado puede. Te dice dónde se
+rompe, por qué te dirían que no y qué probar primero con poco dinero real. Lo máximo que dice
+es «listo para un test real».
+
+## Qué lleva una radiografía
+
+| Pieza | De dónde sale | Por qué fiarse |
+| --- | --- | --- |
+| Embudo paso a paso (anuncio, registro, contacto, llamada, pago) | 100 compradores simulados que contestan con sus palabras, cada uno sin ver a los demás | Dos evaluadores ciegos puntúan con rúbrica (kappa medido); se compara con una oferta buena y una mala de control y con la misma campaña repetida (ruido) |
+| Índice 0–100 y semáforo | La campaña entre la oferta mala (0) y la buena (100) | Un cambio solo cuenta si supera el ruido y la prueba de los signos |
+| Lo que sale solo | Temas que los compradores sacan sin que estén en su ficha | Se separa lo espontáneo de lo sembrado |
+| El mercado | Reseñas reales de la competencia (Trustpilot, Google Play), clasificadas | Cada cita lleva su enlace; precios con fuente |
+| Los analistas | Cinco perfiles expertos (marketing, ventas, finanzas, producto, cumplimiento), tres veces cada uno | No ven a los compradores: sirven para contrastar |
+| Las cuentas | El presupuesto de la campaña con medias publicadas; mesa de mezclas para moverlo todo | Cada media con su fuente; lo que no tiene fuente se marca «supuesto» |
+| Antes y después | La campaña corregida ante los mismos compradores | Anclas para comprobar que el evaluador no se desvía; aviso de circularidad |
+| Calibración | Los números reales del test con anuncios | Sustituyen a las medias en un cuarto escenario |
+
+Cada afirmación lleva su etiqueta: dato, cálculo, simulado, supuesto o sin verificar.
+
+## Cuánto cuesta y cuánto tarda
+
+Con la API de Claude (Sonnet 5.5), medido en el piloto:
+
+| Qué | Coste | Tiempo |
+| --- | --- | --- |
+| 100 compradores (una ronda) | ~1,3–5 $ | 1–2 min |
+| Clasificación ciega de una ronda | ~0,9–1,1 $ | ~1 min |
+| Informe completo (campaña, repetición, dos controles) | ~8,4 $ | ~10 min |
+| Cinco analistas, tres veces cada uno | ~0,43 $ | ~1 min |
+| Antes y después (una ronda más) | ~2,5 $ | ~3 min |
+| Con `--lotes` (Message Batches API) | la mitad | de minutos a 1 h |
+
+Sin API también funciona, con un subagente por comprador en Claude Code, pero cada uno
+arranca con decenas de miles de tokens: para 100 compradores, la API sale mucho más barata.
 
 ## Instalar
 
@@ -30,70 +61,70 @@ O como plugin, en Claude Code:
 /plugin install panel-de-compradores@panel-de-compradores
 ```
 
-Instaladas como plugin aparecen como `/panel-de-compradores:panel-evaluar` y así
-con las demás. Si prefieres `/panel-evaluar` a secas, copia las carpetas:
+O copiando las carpetas:
 
 ```bash
 git clone https://github.com/RubenVisol/panel-de-compradores.git
 cp -r panel-de-compradores/skills/panel-* ~/.claude/skills/
 ```
 
-Las herramientas piden Python 3.8 o posterior. No hay nada que instalar con pip.
+Para la API, la clave va en una variable de entorno o en un archivo fuera del repositorio,
+nunca en el chat ni en el código:
 
-El panel lanza un subagente por comprador, así que donde mejor funciona es en
-Claude Code. Sin subagentes puedes pegar un `SKILL.md` al principio de un chat y
-seguir el método, pero un solo modelo contestando por cien compradores a la vez
-pierde lo que hace útil al panel: que cada uno responda sin ver a los demás.
+```bash
+export ANTHROPIC_KEY_FILE=/ruta/a/la/clave.txt
+export ANTHROPIC_WORKSPACE_ID=wrkspc_...   # solo si la clave no está atada a un espacio de trabajo
+```
 
-## Las nueve
+## Un cliente nuevo, de principio a fin
+
+```bash
+# 1. Arranque: plantilla del tipo de proyecto + formulario para el cliente
+python3 skills/panel-evaluar/nuevo.py tipos
+python3 skills/panel-evaluar/nuevo.py crear --tipo infoproducto-curso --dir panel
+#    (rellenar con plantillas/formulario.md)
+python3 skills/panel-evaluar/nuevo.py comprobar --dir panel
+
+# 2. Mercado: reseñas y precios de la competencia  -> /panel-objeciones (panel/mercado.json)
+# 3. Panel, controles y repetición                  -> /panel-embudo (con motor_api.py)
+# 4. Analistas                                      -> python3 skills/panel-analistas/analistas.py --dir panel
+# 5. Informe                                        -> python3 skills/panel-informe/informe.py --dir panel --ronda R01 --repeticion R02 --pdf
+# 6. (opcional) Antes y después                     -> ver skills/panel-informe/SKILL.md
+# 7. (después del test con dinero real) Calibración -> python3 skills/panel-calibrar/calibrar.py --dir panel embudo ...
+```
+
+Hay cuatro plantillas: lista de espera de software, curso o infoproducto, negocio local y
+servicio B2B de venta consultiva.
+
+## Las diez
 
 | orden | qué hace |
 | --- | --- |
-| `/panel-evaluar` | La puerta de entrada. Recorre todo lo demás en orden, de la oferta al veredicto. |
-| `/panel-objeciones` | Saca las objeciones de reseñas públicas y de lo que ya te dicen tus clientes, cada una con su enlace y cuántas veces aparece, y las separa de las suposiciones. |
-| `/panel-compradores` | El panel: 100 compradores (20 con `--rapido`), cada uno con sus ingresos, su forma de comprar y su duda. Cuenta quién pagaría hoy, quién no y por qué. |
-| `/panel-precio` | Convierte las respuestas de precio en un rango aceptable: suelo, óptimo y techo. |
-| `/panel-cfo` | Los números de un servicio mensual: lo que deja un cliente, cuánto se queda, lo que cuesta conseguirlo, cuántos te caben y la caja del primer año. |
-| `/panel-calibrar` | Compara lo que dijo el panel con lo que pasó de verdad y corrige el panel con eso. |
+| `/panel-evaluar` | La puerta de entrada. Arranca un cliente nuevo (`nuevo.py`) y recorre lo demás en orden. |
+| `/panel-objeciones` | Objeciones de reseñas públicas y de lo que ya dicen los clientes, cada una con su enlace, separadas de las suposiciones. |
+| `/panel-compradores` | El panel: 100 compradores, cada uno con su negocio, sus ingresos, su forma de decidir y su duda. Cuenta quién pagaría hoy, quién no y por qué. |
+| `/panel-embudo` | Para listas de espera y captación: los mismos compradores recorren anuncio, página, contacto, llamada y pago, con controles, repetición y clasificación ciega. Por subagentes o por la API (`motor_api.py`, con `--lotes`). |
+| `/panel-analistas` | Cinco analistas expertos puntúan la campaña del 0 al 10 sin ver el panel. El sector sale de la plantilla o de `cliente.json`. |
+| `/panel-precio` | Convierte las respuestas de precio en un rango: suelo, óptimo y techo. |
+| `/panel-cfo` | Los números de un servicio mensual: lo que deja un cliente, cuánto dura, lo que cuesta conseguirlo y la caja del primer año. |
+| `/panel-calibrar` | Compara lo que dijo el panel con lo que pasó de verdad: tasas de compra reales y números del test con anuncios. |
 | `/panel-veredicto` | Lo junta todo con un veredicto calculado y el test con gente real. |
-| `/panel-embudo` | Para listas de espera y captación de leads: los mismos compradores recorren anuncio, página, mensaje del equipo, llamada y pago. Dice en qué paso se rompe, cuántos leads salen fríos, templados o calientes y si el objetivo cabe en el presupuesto. |
-| `/panel-informe` | El dashboard interactivo y el PDF, con semáforo, gráficas y cada afirmación etiquetada como dato, cálculo, simulado, supuesto o sin verificar. |
+| `/panel-informe` | El PDF y el dashboard: semáforo, embudo, mercado, analistas, cuentas con mesa de mezclas, cambios, prompt de corrección, antes y después y método. |
 
-## Cómo se usa
+## El piloto
 
-Lo normal es una sola orden:
+CRMe, un programa de gestión con lista de espera (diciembre de 2026), pasado por todo el
+proceso: 100 compradores, dos controles, repetición, 253 reseñas de 8 competidores, cinco
+analistas y un antes y después. Resultado: índice 33 sobre 100 (repetición 31), semáforo rojo,
+y 33 → 53 con la campaña corregida. En [`ejemplos/crme/`](ejemplos/crme/) están el mercado y los
+scripts con los que se clasificaron las reseñas.
 
-```
-/panel-evaluar Pack mensual de 12 vídeos con avatar para clínicas dentales, 490 € al mes
-```
+La lección más cara del piloto no la dio el panel: el documento de campaña apuntaba a autónomos
+y pymes, y el producto real estaba pensado para directivos de grupos con muchos locales. De ahí
+sale el aviso de público equivocado de `nuevo.py`.
 
-Cada skill escribe en una carpeta `panel/` de tu proyecto y lee lo que dejaron las
-demás:
-
-```
-objeciones -> compradores -> precio -> cfo -> veredicto          (y calibrar, cuando haya un dato real)
-                    \-> embudo (si no se vende nada hoy) ------> informe (dashboard y PDF)
-```
-
-Si tu oferta todavía no vende nada (una lista de espera, una preventa sin precio),
-el panel de compra dará cero porque no hay nada que pagar. Para eso está
-`/panel-embudo`.
-
-También puedes usar una suelta. `/panel-compradores --rapido` sobre una idea a
-medio pensar es una buena forma de saber si merece seguir pensándola.
-
-En [`ejemplos/`](ejemplos/) hay un caso pasado por todo el proceso con un panel de
-verdad: Guisos del Jueves, un negocio inventado de comida casera para personas
-mayores. Con el primer pitch, 0 de 20 compradores pagarían hoy. Con el pitch
-rehecho a partir de sus objeciones, siguen siendo 0 los que pagarían la cuota, pero
-16 comprarían la semana de prueba de 29 €. Veredicto: «Todavía no».
-
-Además hay una plantilla en los archivos `*.ejemplo.*` de cada skill: Estudio Norte,
-un negocio inventado que vende vídeos a clínicas dentales. Con sus datos, cada
-cliente deja 335,20 € al mes, se queda 12,5 meses de media y deja 9,3 veces lo que
-cuesta conseguirlo. Y aun así el veredicto del ejemplo es «Todavía no», porque
-tres cuartas partes de las objeciones de su panel son suposiciones. Está hecho así
-a propósito.
+En [`ejemplos/`](ejemplos/) también está Guisos del Jueves, un negocio inventado pasado por la
+versión anterior del panel de compra.
 
 ## En qué se diferencia
 
@@ -129,7 +160,9 @@ usa el original.
 
 ## Las herramientas
 
-Ocho scripts, todos con la librería estándar de Python. Ninguno toca la red. El PDF es lo único que pide algo más: Chrome o Chromium instalado.
+Todos los scripts usan solo la librería estándar de Python. Los únicos que tocan la red son
+`motor_api.py` y `analistas.py`, y solo si les das una clave de la API. El PDF pide Chrome o
+Chromium instalado.
 
 ```bash
 python3 skills/panel-objeciones/objeciones.py validar panel/objeciones.json
@@ -142,6 +175,10 @@ python3 skills/panel-veredicto/veredicto.py --dir panel
 python3 skills/panel-embudo/embudo.py iniciar --campana panel/campana.json
 python3 skills/panel-embudo/embudo.py economia --cpl 6,5
 python3 skills/panel-informe/informe.py --dir panel --pdf
+python3 skills/panel-evaluar/nuevo.py crear --tipo servicio-b2b --dir panel
+python3 skills/panel-embudo/motor_api.py compradores --dir panel --ronda R01 --lotes
+python3 skills/panel-analistas/analistas.py --dir panel
+python3 skills/panel-calibrar/calibrar.py --dir panel embudo --gasto 200 --impresiones 31000 --clics 410 --registros 17
 ```
 
 `panel.py` nunca responde por un comprador: reparte las fichas, escribe los
@@ -172,6 +209,15 @@ suposiciones, y la tabla de «¿y si sale peor?» está para eso.
 **Los umbrales del veredicto son reglas prácticas, no leyes.** Que un cliente deje
 tres veces lo que cuesta conseguirlo o que se recupere en doce meses son
 convenciones habituales en negocios de cuota. Se cambian con una opción.
+
+**Las medias del mercado de la mesa de mezclas son de software (SaaS).** Están en
+`skills/panel-informe/medias.json`, cada una con su fuente. Para otro sector (cursos, negocio
+local) hay que buscar las suyas antes de entregar; mientras tanto, el informe las marca como
+lo que son.
+
+**El panel simula al público que le das.** Si el público de la campaña no es el cliente real,
+el informe responde a la pregunta equivocada. Por eso `nuevo.py comprobar` lo pregunta antes
+de empezar.
 
 **La investigación usa fuentes públicas, con enlace.** Sin competidores, precios,
 reseñas ni citas inventadas.
