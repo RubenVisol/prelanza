@@ -91,6 +91,28 @@ class Embudo(unittest.TestCase):
         self.assertIn("NO CUADRAN", embudo.economia_txt(e))
 
 
+class Comparar(Embudo):
+    def test_antes_y_despues_con_los_mismos_compradores(self):
+        self._responder([(2, 2, 2, 2, 1)] * 10)
+        embudo.recuento(self.d)
+        pitch = os.path.join(self.d, "pitch.md")
+        panel.iniciar(self.d, ejemplo("panel-compradores", "cliente.ejemplo.json"), pitch, n=10)   # hereda la semilla
+        embudo.iniciar(self.d, self.camp)
+        self._responder([(4, 3, 3, 2, 2)] * 9 + [(2, 2, 2, 2, 1)])
+        embudo.recuento(self.d)
+        c = embudo.comparar(self.d)
+        self.assertEqual((c["antes"], c["despues"], c["n"]), ("R01", "R02", 10))
+        clic, llamada = c["pasos"][0], c["pasos"][3]
+        self.assertEqual((clic["suben"], clic["bajan"], clic["amplio_despues"]), (9, 0, 9))
+        self.assertTrue(clic["se_nota"])
+        self.assertFalse(llamada["se_nota"])               # nadie se movió en la llamada
+
+    def test_la_prueba_de_los_signos(self):
+        self.assertAlmostEqual(embudo._signos(5, 5), 1.0)
+        self.assertLess(embudo._signos(15, 0), 0.001)
+        self.assertGreater(embudo._signos(3, 1), 0.05)
+
+
 class Informe(Embudo):
     def test_se_genera_con_un_caso_completo(self):
         rd, _, _, fichas = panel.cargar(self.d)
@@ -112,6 +134,18 @@ class Informe(Embudo):
             pagina = f(datos)
             self.assertTrue(pagina.startswith("<!DOCTYPE html>"))
             self.assertNotIn("src=\"http", pagina)          # nada cargado de fuera
+
+    def test_el_prompt_pregunta_antes_de_corregir(self):
+        datos = {"meta": {"n": 20, "negocio": "X", "moneda": "€", "periodo": "al mes"},
+                 "hallazgos": {"cambios": [{"titulo": "Enseñar un precio", "por_que": "No lo dice", "evidencia": "20 de 20",
+                                            "tipo": "simulado", "pregunta": "¿Cuál es el precio?"}],
+                               "avisos": [{"titulo": "a", "detalle": "b", "tipo": "dato", "instruccion": "Quita «únicos»."}]}}
+        p = informe.prompt_correccion(datos)
+        self.assertLess(p.index("¿Cuál es el precio?"), p.index("APLICA ESTOS CAMBIOS"))
+        self.assertIn("No inventes precios", p)
+        self.assertIn('"anuncio"', p)                      # devuelve la campaña en el formato de campana.json
+        self.assertIn("Quita «únicos».", p)
+        self.assertEqual(informe.prompt_correccion({"meta": datos["meta"], "hallazgos": {}}), "")
 
     def test_sin_panel_avisa(self):
         with tempfile.TemporaryDirectory() as t:

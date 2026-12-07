@@ -73,8 +73,18 @@ def reunir(d, min_compra=0.10, min_registro=0.20, min_evidencia=0.5):
     rd = os.path.join(d, "rondas", ronda)
     panel = _json(os.path.join(rd, "resultados.json"))
     cliente = (_json(os.path.join(rd, "panel.json")) or {}).get("cliente", {})
-    embudo = _json(os.path.join(rd, "embudo", "resultados.json"))
-    economia = _json(os.path.join(rd, "embudo", "economia.json"))
+    base = os.path.join(d, "rondas")
+    con_embudo = sorted(r for r in os.listdir(base) if os.path.exists(os.path.join(base, r, "embudo", "resultados.json")))
+    # El informe describe la ronda que tiene el panel de compra; la comparación, la última que la tenga.
+    principal = ronda if ronda in con_embudo else (con_embudo[-1] if con_embudo else None)
+    re_ = os.path.join(base, principal, "embudo") if principal else None
+    embudo = _json(os.path.join(re_, "resultados.json")) if re_ else None
+    economia = _json(os.path.join(re_, "economia.json")) if re_ else None
+    comparacion = None
+    for r in reversed(con_embudo):
+        comparacion = _json(os.path.join(base, r, "embudo", "comparacion.json"))
+        if comparacion:
+            break
     objeciones = (_json(os.path.join(d, "objeciones.json")) or {}).get("objeciones", [])
     hallazgos = _json(os.path.join(d, "hallazgos.json"), {})
     precio = None
@@ -129,7 +139,10 @@ def reunir(d, min_compra=0.10, min_registro=0.20, min_evidencia=0.5):
         "panel": {k: panel.get(k) for k in ("compran", "casi", "no_compran", "tasa_compra", "reparto_intencion", "por_que_no",
                                              "por_segmento", "por_comportamiento", "dudas_nuevas", "cambiaria", "evidencia")},
         "embudo": embudo, "economia": economia, "precio": precio, "objeciones": objeciones, "campana": campana,
+        "comparacion": comparacion,
     }
+    datos["meta"]["ronda_embudo"] = principal
+    datos["prompt"] = prompt_correccion(datos)
     return datos
 
 
@@ -376,6 +389,79 @@ def g_precio(d, ancho=560):
     return rango_precio(pr, puntos, d["meta"]["moneda"], "Rango de precio aceptable", ancho)
 
 
+def prompt_correccion(d):
+    """El prompt que el dueño del proyecto pega en su IA para corregir lo encontrado."""
+    h, m = d.get("hallazgos") or {}, d["meta"]
+    cambios = h.get("cambios") or []
+    if not cambios:
+        return ""
+    decisiones = [c for c in cambios if c.get("pregunta")]
+    L = ["Vas a corregir una campaña a partir de una evaluación hecha con un panel de %d compradores simulados y con reseñas reales de productos parecidos." % m["n"],
+         "Proyecto: %s." % (h.get("titulo") or m["negocio"])]
+    if h.get("para_quien"):
+        L.append("Público: %s." % h["para_quien"])
+    L += ["", "Trabaja sobre la campaña que ya tienes en esta conversación (anuncio, página de registro y mensajes de seguimiento). Si no la tienes, pídemela antes de empezar y no escribas nada todavía.", ""]
+    if decisiones:
+        L += ["PRIMERO, PREGÚNTAME ESTO. Son decisiones mías, no tuyas. No inventes ninguna respuesta; si no te contesto a una, deja ese cambio sin hacer y dímelo al final.", ""]
+        L += ["%d. %s" % (i, c["pregunta"]) for i, c in enumerate(decisiones, 1)]
+        L.append("")
+    L += ["DESPUÉS, APLICA ESTOS CAMBIOS, por este orden. Cada uno lleva el motivo y lo que se ha contado.", ""]
+    for i, c in enumerate(cambios, 1):
+        L.append("%d. %s" % (i, c["titulo"]))
+        L.append("   Por qué: %s" % c.get("por_que", ""))
+        if c.get("evidencia"):
+            L.append("   Lo que se ha visto: %s (%s)" % (c["evidencia"], TIPOS.get(c.get("tipo", "simulado"), ("",))[0].lower()))
+        if c.get("instruccion"):
+            L.append("   Qué hacer: %s" % c["instruccion"])
+        L.append("")
+    extra = [a for a in (h.get("avisos") or []) if a.get("instruccion")]
+    if extra:
+        L += ["ADEMÁS, CORRIGE ESTO:", ""] + ["- %s" % a["instruccion"] for a in extra] + [""]
+    L += ["REGLAS",
+          "- No inventes precios, plazos, funciones, cifras, clientes ni testimonios. Lo que no esté en la campaña o no te haya dicho yo, no existe.",
+          "- No prometas nada que el producto no haga hoy. Si un cambio lo exige, pregúntame.",
+          "- No toques lo que nadie ha criticado: el tono, la marca y lo que ya funciona se quedan como están.",
+          "- Frases cortas y palabras llanas, como le hablarías a un cliente en persona.",
+          "",
+          "ENTRÉGAME TRES COSAS",
+          "1. La campaña corregida en este formato, para poder evaluarla otra vez con los mismos compradores:",
+          '   {"anuncio": "...", "pagina": "...", "seguimiento": "...", "oferta_final": "...", "precio": número o null, "moneda": "%s", "periodo": "%s"}' % (m["moneda"], m["periodo"]),
+          "2. Una lista de lo que has cambiado y a qué punto de arriba responde cada cambio.",
+          "3. Lo que no has podido cambiar porque faltaba una decisión mía."]
+    return "\n".join(L)
+
+
+def g_comparacion(d, ancho=560):
+    c = d.get("comparacion")
+    if not c:
+        return ""
+    filas = []
+    for p in c["pasos"]:
+        filas.append({"nombre": p["nombre"], "reparto": p["reparto_antes"]})
+        filas.append({"nombre": "↳ después", "reparto": p["reparto_despues"]})
+    return likert(filas, c["n"], "El embudo antes y después de los cambios", ancho, 170 if ancho >= 520 else 132) + leyenda_likert() + '<p class="evi" style="margin:6px 0 0">En cada paso, la barra de arriba es la campaña original y la de abajo, la corregida.</p>'
+
+
+def tabla_comparacion(d):
+    c = d.get("comparacion")
+    if not c:
+        return ""
+    f = "".join('<tr><td>%s</td><td class="n">%s → %s</td><td class="n">%d → %d</td><td class="n">%d</td><td>%s</td></tr>' % (
+        e(p["nombre"]), _n(p["media_antes"], 1), _n(p["media_despues"], 1), p["amplio_antes"], p["amplio_despues"], p["suben"],
+        "Se nota" if p["se_nota"] else "Puede ser azar") for p in c["pasos"])
+    ta, tb = c["temperatura_antes"], c["temperatura_despues"]
+    return ('<div class="gw"><table class="comp"><thead><tr><th>Paso</th><th>Nota media (1 a 5)</th><th>Sí o probablemente sí</th><th>Suben de nota</th><th>¿Es de fiar?</th></tr></thead><tbody>%s</tbody></table></div>'
+            '<p class="evi">Leads calientes: %d → %d · templados: %d → %d · fríos: %d → %d. Son los mismos %d compradores con las dos versiones de la campaña. «Se nota» cuando suben tantos más de los que bajan que el azar lo explicaría menos de 1 vez de cada 20. Que la nota suba no significa que digan que sí: eso es la columna del medio.</p>'
+            % (f, ta["caliente"], tb["caliente"], ta["templado"], tb["templado"], ta["frio"], tb["frio"], c["n"]))
+
+
+def bloque_prompt(d, boton=True):
+    if not d.get("prompt"):
+        return ""
+    b = '<button class="btn" id="copiar" type="button">Copiar el prompt</button><span class="evi" id="copiado" role="status"></span>' if boton else ""
+    return '<div class="prompt">%s<pre id="prompt">%s</pre></div>' % (b, e(d["prompt"]))
+
+
 def _corta(s, n):
     s = str(s)
     return s if len(s) <= n else s[: n - 1].rstrip() + "…"
@@ -481,6 +567,10 @@ cite{display:block;font-style:normal;color:var(--tinta2);font-size:12px;margin-t
 .test .decide{padding:10px 12px;border-radius:10px;background:var(--banda);color:#10294a}
 :root[data-theme="dark"] .test .decide{color:#e6f0fd}
 .pie{color:var(--tinta2);font-size:12.5px}
+.prompt pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:14px;margin:10px 0 0;max-height:420px;overflow:auto}
+.prompt .btn{margin-right:10px}
+table.comp{border-collapse:collapse;width:100%;min-width:430px;font-size:13px;margin-top:12px}table.comp th{text-align:left;color:var(--tinta2);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--linea)}
+table.comp td{padding:7px 8px;border-bottom:1px solid var(--linea)}table.comp td.n{text-align:left;font-variant-numeric:tabular-nums}
 """
 
 CSS_DASH = r"""
@@ -521,20 +611,24 @@ JS_DASH = r"""
   tip.style.left=x+'px';tip.style.top=y+'px'});
  var D=JSON.parse(document.getElementById('datos').textContent),C=(D.embudo||{}).compradores||[];
  var fs=document.getElementById('f-seg'),ff=document.getElementById('f-fre'),tb=document.getElementById('cuerpo'),cu=document.getElementById('cuantos');
- if(!tb)return;
  var NF=%s;
  function op(sel,vals,et){vals.forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=et?et[v]||v:v;sel.appendChild(o)})}
- op(fs,Array.from(new Set(C.map(function(c){return c.segmento}))));
- op(ff,Array.from(new Set(C.map(function(c){return c.freno_paso}))),NF);
+ if(tb){op(fs,Array.from(new Set(C.map(function(c){return c.segmento}))));
+ op(ff,Array.from(new Set(C.map(function(c){return c.freno_paso}))),NF)}
  function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
- function pinta(){
+ function pinta(){if(!tb)return;
   var s=fs.value,f=ff.value,L=C.filter(function(c){return(!s||c.segmento===s)&&(!f||c.freno_paso===f)});
   cu.textContent=L.length+' de '+C.length+' compradores';
   tb.innerHTML=L.map(function(c){
    var ps=['clic','registro','contacto','llamada','pago'].map(function(k){return '<td class="n"><span class="p p'+c[k]+'">'+c[k]+'</span></td>'}).join('');
    return '<tr><td><b>'+esc(c.nombre)+'</b>, '+c.edad+'<br><span class="evi">'+esc(c.segmento)+'</span></td>'+ps+
     '<td>'+esc(NF[c.freno_paso]||c.freno_paso)+'</td><td class="q"><b>Por qué se baja.</b> '+esc(c.freno)+(c.que_me_haria_seguir?'<br><b>Qué le haría seguir.</b> '+esc(c.que_me_haria_seguir):'')+'</td></tr>'}).join('')}
- fs.addEventListener('change',pinta);ff.addEventListener('change',pinta);pinta();
+ if(tb){fs.addEventListener('change',pinta);ff.addEventListener('change',pinta);pinta()}
+ var bc=document.getElementById('copiar');
+ if(bc)bc.addEventListener('click',function(){
+  var t=document.getElementById('prompt'),m=document.getElementById('copiado');
+  function sel(){var r=document.createRange();r.selectNodeContents(t);var s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Seleccionado: cópialo con el menú del teléfono o con Ctrl+C.'}
+  try{navigator.clipboard.writeText(t.textContent).then(function(){m.textContent='Copiado.'},sel)}catch(e){sel()}});
 })();
 """
 
@@ -579,6 +673,7 @@ def render_dashboard(d):
 %s
 <h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice de dónde sale: de un dato, de una cuenta o de lo que dijeron compradores simulados.</p>
 %s
+%s
 <h2 class="sec">El embudo, paso a paso</h2><p class="sec">%s</p>
 <div class="rej">%s</div>
 <h2 class="sec">Con sus palabras</h2><p class="sec">Por qué se bajan, agrupado por el paso en el que lo hacen.</p>
@@ -588,13 +683,18 @@ def render_dashboard(d):
 %s
 <h2 class="sec">El test con gente real</h2><p class="sec">Lo más barato que confirma o tumba todo lo anterior.</p>
 %s
+%s
 <p class="pie" style="margin-top:28px">%s compradores simulados, ronda %s, %s. Son compradores simulados, no clientes: sirven para ver dónde se rompe una oferta, no para prever ventas. Las citas son investigación y no se usan como testimonios. No es asesoramiento financiero, legal ni fiscal.</p>
 </div><div id="tip" role="tooltip"></div>
 <script type="application/json" id="datos">%s</script><script>%s</script></body></html>""" % (
         e(h.get("titulo") or m["negocio"]), CSS, CSS_DASH, e(h.get("titulo") or m["negocio"]), e(h.get("en_una_frase") or h.get("subtitulo") or ""),
         bloque_semaforo(d), cifras(d), bloque_senales(d), lista_cambios(d),
+        (('<h2 class="sec">Antes y después</h2><p class="sec">%s</p><div class="tarjeta">%s%s</div>' % (
+            e((d["hallazgos"] or {}).get("comparacion_texto") or "Los mismos compradores, con la campaña original y con la corregida."),
+            g_comparacion(d, 440), tabla_comparacion(d))) if d.get("comparacion") else ""),
         e("El primer paso (tocar el anuncio) no se puede medir con un panel pequeño: en frío lo hace del orden de 1 de cada 100 personas. Lo que enseña el panel es qué pasa después."),
         "".join(piezas), citas_frenos(d, 3), tabla, lista_avisos(d), bloque_test(d),
+        (('<h2 class="sec">El prompt para corregirlo</h2><p class="sec">Se pega en la IA con la que se hizo la campaña. Primero pregunta las decisiones que solo puede tomar el dueño; después corrige y devuelve la campaña lista para evaluarla otra vez.</p>' + bloque_prompt(d)) if d.get("prompt") else ""),
         m["n"], e(m["ronda"]), e(_fecha(m["hecho"])), datos_js, JS_DASH % json.dumps(NOMBRE_FRENO, ensure_ascii=False))
 
 
@@ -613,6 +713,7 @@ h3{font-size:11.5pt;margin:6mm 0 2mm}
 .cifras{grid-template-columns:repeat(3,1fr);gap:3mm}.cifra{padding:4mm}svg.g{min-width:0!important}.gw{overflow:visible}.cifra .num{font-size:17pt}
 .semaforo{margin:5mm 0}.caja{border:1px solid var(--linea);border-radius:10px;padding:5mm;break-inside:avoid}
 .metodo li{margin:.3em 0}.metodo{padding-left:1.1em}
+.prompt pre{max-height:none;overflow:visible;font-size:8.3pt;line-height:1.42;padding:4mm}
 blockquote{font-size:9pt;margin-top:1.5mm;padding:1.5mm 3mm}.freno h4{font-size:10pt}.frenos{gap:3mm}.pie{font-size:8.5pt}
 .ceja{font-size:8.5pt}
 """
@@ -656,6 +757,10 @@ def render_informe(d):
 <p class="ent">Dos respuestas por cada paso en el que alguien se baja. Son investigación: enseñan qué frase falta en la campaña. No son testimonios y no se publican.</p>
 %s</section>""" % citas_frenos(d, 2))
 
+    if d.get("comparacion"):
+        P.append("""<section class="pag"><div class="ceja">Antes y después</div><h2>Qué cambia con la campaña corregida</h2>
+<p class="ent">%s</p><div class="caja">%s</div>%s</section>""" % (
+            e(h.get("comparacion_texto") or "Los mismos compradores, con la campaña original y con la corregida."), g_comparacion(d), tabla_comparacion(d)))
     cuentas = ""
     if ec and ec.get("cuadra") is False:
         cuentas = "<p>La campaña se propone %s registros con un coste por registro de hasta %s %s. Eso son %s %s, y en anuncios hay %s %s. Con ese coste salen %s registros; para llegar al objetivo, cada registro tendría que costar %s %s.</p>" % (
@@ -682,8 +787,12 @@ def render_informe(d):
 
     P.append("""<section class="pag"><div class="ceja">7 · Antes de decidir</div><h2>Avisos y test con gente real</h2>
 <p class="ent">Lo que conviene saber antes de publicar, y la prueba más barata que confirma o tumba este informe.</p>
-%s<h3>El test</h3>%s%s</section>""" % (lista_avisos(d), bloque_test(d), ("<p><b>Siguiente paso del análisis.</b> %s</p>" % e(h["siguiente"])) if h.get("siguiente") else ""))
+%s<div style="break-inside:avoid"><h3>El test</h3>%s</div>%s</section>""" % (lista_avisos(d), bloque_test(d), ("<p><b>Siguiente paso del análisis.</b> %s</p>" % e(h["siguiente"])) if h.get("siguiente") else ""))
 
+    if d.get("prompt"):
+        P.append("""<section class="pag"><div class="ceja">El prompt para corregirlo</div><h2>Para pegar en tu IA</h2>
+<p class="ent">Copia este texto en la IA con la que hiciste la campaña. Primero te preguntará las decisiones que solo puedes tomar tú; después corregirá los textos y te devolverá la campaña en un formato que se puede volver a evaluar con los mismos compradores.</p>
+%s</section>""" % bloque_prompt(d, boton=False))
     P.append("""<section class="pag"><div class="ceja">8 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
 <ol class="metodo">
 <li><b>Objeciones reales.</b> Se leen reseñas públicas de productos parecidos y se cuentan las quejas. Cada una lleva su enlace.</li>
@@ -740,6 +849,9 @@ def main(argv=None):
         for nombre, f in (("dashboard.html", render_dashboard), ("informe.html", render_informe)):
             with open(os.path.join(sal, nombre), "w", encoding="utf-8") as fh:
                 fh.write(f(d))
+        if d.get("prompt"):
+            with open(os.path.join(sal, "prompt-correccion.md"), "w", encoding="utf-8") as fh:
+                fh.write(d["prompt"] + "\n")
         print("Escrito %s/datos.json, dashboard.html e informe.html" % sal)
         print("Semáforo: %s (%d de %d señales no pasan)" % (d["semaforo"]["texto"], sum(1 for s in d["senales"] if s["estado"] == "falla"), len(d["senales"])))
         if a.pdf:

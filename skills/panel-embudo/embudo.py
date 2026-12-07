@@ -12,6 +12,7 @@ compradores de la última ronda del panel y cuenta cuántos llegan a cada paso.
     python3 embudo.py guardar C003 < respuesta.txt
     python3 embudo.py recuento
     python3 embudo.py economia          # qué significan esas tasas con tu presupuesto
+    python3 embudo.py comparar          # antes y después entre dos rondas
 
 Cada paso se pregunta POR SEPARADO y en condicional: «supón que has llegado hasta
 aquí; ¿das el siguiente paso?». En la vida real quien está en la página ya tocó el
@@ -30,6 +31,7 @@ un techo y sirven para ver en qué paso se rompe el embudo, no para prever venta
 
 import argparse
 import json
+import math
 import os
 import sys
 
@@ -392,6 +394,73 @@ def resultados_md(res):
     return "\n".join(L)
 
 
+def rondas_con_embudo(d):
+    base = os.path.join(d, "rondas")
+    return sorted(r for r in (os.listdir(base) if os.path.isdir(base) else [])
+                  if os.path.exists(os.path.join(base, r, "embudo", "resultados.json")))
+
+
+def _signos(suben, bajan):
+    """Prueba de los signos, a dos colas: lo probable que es ese reparto si el cambio no hiciera nada."""
+    n = suben + bajan
+    if n == 0:
+        return 1.0
+    k = min(suben, bajan)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2.0 ** n)
+
+
+def comparar(d, a=None, b=None):
+    """Antes y después entre dos rondas del embudo (por defecto, las dos últimas)."""
+    rs = rondas_con_embudo(d)
+    if a is None or b is None:
+        if len(rs) < 2:
+            raise ErrorEmbudo("hacen falta dos rondas con embudo para comparar (hay %d)" % len(rs))
+        a, b = rs[-2], rs[-1]
+    A = _leer_json(os.path.join(d, "rondas", a, "embudo", "resultados.json"))
+    B = _leer_json(os.path.join(d, "rondas", b, "embudo", "resultados.json"))
+    pa = {c["id"]: c for c in A["compradores"]}
+    pb = {c["id"]: c for c in B["compradores"]}
+    comunes = sorted(set(pa) & set(pb))
+    if not comunes:
+        raise ErrorEmbudo("las rondas %s y %s no comparten compradores" % (a, b))
+    n = len(comunes)
+    pasos = []
+    for clave, nombre in PASOS:
+        xa, xb = [pa[i][clave] for i in comunes], [pb[i][clave] for i in comunes]
+        sa, sb = sum(1 for v in xa if v >= 4), sum(1 for v in xb if v >= 4)
+        suben = sum(1 for i in comunes if pb[i][clave] > pa[i][clave])
+        bajan = sum(1 for i in comunes if pb[i][clave] < pa[i][clave])
+        azar = _signos(suben, bajan)
+        pasos.append({"clave": clave, "nombre": nombre,
+                      "media_antes": sum(xa) / n, "media_despues": sum(xb) / n,
+                      "si_antes": sum(1 for v in xa if v >= 5), "si_despues": sum(1 for v in xb if v >= 5),
+                      "amplio_antes": sa, "amplio_despues": sb,
+                      "suben": suben, "bajan": bajan, "igual": n - suben - bajan,
+                      "diferencia": (sb - sa) / n, "probabilidad_de_azar": azar, "se_nota": azar < 0.05,
+                      "reparto_antes": {str(v): xa.count(v) for v in range(1, 6)},
+                      "reparto_despues": {str(v): xb.count(v) for v in range(1, 6)}})
+    out = {"antes": a, "despues": b, "n": n, "pasos": pasos,
+           "temperatura_antes": A["temperatura"], "temperatura_despues": B["temperatura"],
+           "frenos_antes": {k: len(v) for k, v in A["frenos"].items()},
+           "frenos_despues": {k: len(v) for k, v in B["frenos"].items()}}
+    _escribir_json(os.path.join(d, "rondas", b, "embudo", "comparacion.json"), out)
+    return out
+
+
+def comparar_txt(c):
+    L = ["Embudo: %s (antes) frente a %s (después), los mismos %d compradores." % (c["antes"], c["despues"], c["n"]), "",
+         "%-22s %14s %22s %14s %s" % ("paso", "nota media", "sí o probablemente sí", "suben/bajan", "")]
+    for p in c["pasos"]:
+        aviso = "se nota" if p["se_nota"] else "puede ser azar"
+        L.append("%-22s %5.2f -> %5.2f %12d -> %-6d %6d / %-4d %s" % (p["nombre"], p["media_antes"], p["media_despues"],
+                                                                    p["amplio_antes"], p["amplio_despues"], p["suben"], p["bajan"], aviso))
+    ta, tb = c["temperatura_antes"], c["temperatura_despues"]
+    L += ["", "Leads calientes: %d -> %d · templados: %d -> %d · fríos: %d -> %d" % (
+        ta["caliente"], tb["caliente"], ta["templado"], tb["templado"], ta["frio"], tb["frio"]),
+        "", "«Se nota» cuando, de los %d compradores, suben tantos más de los que bajan que el azar lo explicaría menos de 1 vez de cada 20 (prueba de los signos). Que la nota suba no es que digan que sí: mira la columna del medio." % c["n"]]
+    return "\n".join(L)
+
+
 # ── economía del embudo ─────────────────────────────────────────────────────────
 def economia(d, ronda=None, cpls=None):
     """Qué salen de registros, conversaciones, llamadas y ventas con el presupuesto.
@@ -416,6 +485,12 @@ def economia(d, ronda=None, cpls=None):
         escenarios.append(("Si el CPL sale el doble de lo propuesto", cpl_obj * 2))
     for x in cpls or []:
         escenarios.append(("CPL de %s" % ("%g" % x).replace(".", ","), x))
+    vistos, unicos = set(), []
+    for nombre, cpl in escenarios:
+        if round(cpl, 4) not in vistos:
+            vistos.add(round(cpl, 4))
+            unicos.append((nombre, cpl))
+    escenarios = unicos
     tasas = {p["clave"]: p["tasa"] for p in res["pasos"][2:]}
     tasas_amp = {p["clave"]: p["tasa_amplia"] for p in res["pasos"][2:]}
     filas = []
@@ -473,6 +548,8 @@ def main(argv=None):
     p = sub.add_parser("guardar")
     p.add_argument("id")
     sub.add_parser("recuento")
+    p = sub.add_parser("comparar")
+    p.add_argument("rondas", nargs="*")
     p = sub.add_parser("economia")
     p.add_argument("--cpl", action="append", help="un coste por registro más que quieras probar (6,5)")
     a = ap.parse_args(argv)
@@ -497,6 +574,10 @@ def main(argv=None):
         elif a.orden == "recuento":
             res = recuento(a.dir)
             print(resultados_md(res))
+        elif a.orden == "comparar":
+            if len(a.rondas) not in (0, 2):
+                raise ErrorEmbudo("comparar va sin rondas (las dos últimas) o con dos: comparar R01 R02")
+            print(comparar_txt(comparar(a.dir, *a.rondas)))
         elif a.orden == "economia":
             e = economia(a.dir, cpls=[x for x in (numero(c) for c in a.cpl or []) if x])
             print(economia_txt(e))

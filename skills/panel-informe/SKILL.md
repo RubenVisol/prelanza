@@ -38,8 +38,9 @@ Es lo único que escribes tú. El resto lo calculan los scripts.
   "subtitulo": "qué es este informe, en una línea",
   "para_quien": "el cliente del proyecto",
   "en_una_frase": "lo que ha salido, sin adjetivos",
-  "cambios": [{"titulo": "", "por_que": "", "evidencia": "", "tipo": "simulado"}],
-  "avisos": [{"titulo": "", "detalle": "", "tipo": "dato", "fuente": "https://..."}],
+  "cambios": [{"titulo": "", "por_que": "", "evidencia": "", "tipo": "simulado", "pregunta": "", "instruccion": ""}],
+  "avisos": [{"titulo": "", "detalle": "", "tipo": "dato", "fuente": "https://...", "instruccion": ""}],
+  "comparacion_texto": "si hay segunda ronda: qué se cambió y quién lo decidió",
   "test_real": {"nombre": "", "como": "", "numero": "", "despues": ""},
   "siguiente": "el siguiente paso del análisis"
 }
@@ -57,6 +58,20 @@ Las reglas:
 - **El número que decide** del test se escribe antes de hacer el test.
 - Lo que hayas supuesto para poder probar (una página que no existía, un precio,
   un canal) va en un aviso de tipo `supuesto`. Siempre.
+
+## El prompt de corrección
+
+Si un cambio lleva `pregunta`, es una decisión del dueño (un precio, qué se puede
+enseñar hoy, qué canal): el prompt se la pregunta antes de tocar nada y prohíbe
+inventarla. Si lleva `instruccion`, es lo que tiene que hacer la IA. Los avisos
+con `instruccion` entran como correcciones de texto. El informe escribe el
+prompt en `prompt-correccion.md`, en el dashboard (con botón de copiar) y en el
+PDF. El prompt pide de vuelta la campaña en el formato de `campana.json`, para
+pasarla otra vez por `/panel-embudo` y comparar.
+
+Si hay dos rondas de embudo comparadas, el informe añade la sección «Antes y
+después». El diagnóstico (semáforo, señales) sigue siendo el de la ronda que
+tiene el panel de compra.
 
 ## El semáforo
 

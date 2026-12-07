@@ -88,6 +88,25 @@ Dale al usuario:
 4. Si el objetivo cabe en el presupuesto (`economia` lo calcula y lo dice).
 5. Lo máximo que pagarían, si la campaña no enseña precio.
 
+## Paso 4: corregir y volver a probar
+
+`/panel-informe` deja un prompt para que el dueño corrija la campaña con su IA.
+Cuando vuelva con la campaña corregida:
+
+```bash
+python3 "<carpeta de panel-compradores>/panel.py" iniciar --cliente panel/cliente.json --pitch panel/pitch.md --n <los mismos>
+EMBUDO iniciar --campana panel/campana.json      # guarda antes la anterior como campana-v1.json
+EMBUDO encargos                                  # y lanza las tandas
+EMBUDO recuento
+EMBUDO comparar
+```
+
+La ronda nueva hereda la semilla: son los mismos compradores con otra campaña.
+`comparar` dice, paso a paso, cuántos suben y cuántos bajan de nota y si eso «se
+nota» o puede ser azar (prueba de los signos). Dos cosas que no hay que confundir:
+que la nota suba de 2 a 3 es que el freno se ha movido, no que ahora digan que sí.
+Y si la campaña corregida la has escrito tú para probar, es hipotética: dilo.
+
 ## Lo que no mide
 
 - **El clic.** En frío toca un anuncio del orden de 1 de cada 100 personas. Eso no
