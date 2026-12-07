@@ -1,23 +1,22 @@
 #!/usr/bin/env python3
-"""El informe visual: un dashboard y un documento para imprimir, de un solo archivo de datos.
+"""El informe visual del panel: un PDF que se entiende en un segundo y un dashboard con faders.
 
-    python3 informe.py --dir panel            # panel/informe/datos.json, dashboard.html, informe.html
-    python3 informe.py --dir panel --pdf      # además informe.pdf (necesita Chrome o Chromium)
+    python3 informe.py --dir panel                 # panel/informe/datos.json, dashboard.html, informe.html
+    python3 informe.py --dir panel --pdf           # además informe.pdf (necesita Chrome o Chromium)
 
-Solo librería estándar. Lee lo que dejaron las otras skills en la carpeta `panel/`
-y no calcula nada que no esté ya contado por sus scripts: junta, dibuja y explica.
-Las gráficas son SVG escrito a mano, así que el dashboard no carga nada de fuera y
-el PDF sale igual que la pantalla.
+Lee lo que dejó /panel-embudo (instrumento «texto-rubrica-v1») en `panel/rondas/*/embudo/`,
+los controles en `panel/controles/positivo` y `panel/controles/negativo`, la repetición A/A
+(otra ronda con la misma campaña) y `panel/hallazgos.json`, que escribe el analista.
+Las medias de mercado de los faders están en `medias.json`, junto a este archivo, con sus fuentes.
 
-Lo único que no sale de un script es `panel/hallazgos.json`: los cambios que
-propone el analista, los avisos y el test real. Cada uno lleva un `tipo` que dice de
-dónde sale (dato, cálculo, simulado, supuesto o sin-verificar) y el informe lo enseña.
+Solo librería estándar. Las gráficas son SVG escrito a mano: el dashboard no carga nada de fuera
+y el PDF sale igual que la pantalla. Todo número del informe sale de un archivo o de una cuenta
+hecha aquí; el texto del analista va aparte y dice de dónde sale cada cosa.
 """
 
 import argparse
 import datetime
 import html
-import importlib.util
 import json
 import os
 import shutil
@@ -25,16 +24,25 @@ import subprocess
 import sys
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
+INSTRUMENTO = "texto-rubrica-v1"
+
 TIPOS = {
     "dato": ("Dato", "Sale de una fuente que se puede abrir."),
-    "calculo": ("Cálculo", "Aritmética con cifras de la propia campaña."),
+    "calculo": ("Cálculo", "Aritmética con las cifras de la propia campaña o con medias publicadas."),
     "simulado": ("Simulado", "Lo dicen compradores simulados, no clientes."),
     "supuesto": ("Supuesto", "No estaba escrito; se ha supuesto para poder probar."),
     "sin-verificar": ("Sin verificar", "No se ha comprobado en este análisis."),
 }
-ESCALA = {1: "No", 2: "Probablemente no", 3: "Quizá", 4: "Probablemente sí", 5: "Sí"}
-NOMBRE_FRENO = {"anuncio": "En el anuncio", "pagina": "En la página", "contacto": "Cuando le escribe el equipo",
-                "llamada": "Ante la llamada", "pago": "A la hora de pagar", "ninguno": "No se baja"}
+SOLIDEZ = {
+    "firme": ("Firme", "Cuentas o datos: no depende del panel."),
+    "probable": ("Probable", "Lo dice el panel con los textos reales de la campaña."),
+    "por-probar": ("Por probar", "Lo dice el panel sobre un paso que hemos escrito nosotros."),
+}
+CATS = [("no", "No", "c1"), ("duda", "No lo sabe", "c3"), ("probable", "Probablemente sí", "c4"), ("lo_hace", "Sí", "c5")]
+MOTIVO = {"precio": "el precio", "confianza": "no se fía", "necesidad": "no lo necesita", "momento": "no es el momento",
+          "esfuerzo": "le da pereza", "terceros": "lo consulta con alguien", "producto": "el producto no le encaja",
+          "informacion": "le falta información", "otro": "otro motivo", "ninguno": "—"}
+APARTADO = {"clic": "El anuncio", "registro": "La página", "contacto": "El seguimiento", "llamada": "La demostración", "pago": "El pago"}
 
 
 class ErrorInforme(Exception):
@@ -42,14 +50,6 @@ class ErrorInforme(Exception):
 
 
 # ── leer ────────────────────────────────────────────────────────────────────────
-def _hermano(skill, archivo):
-    ruta = os.path.join(os.path.dirname(AQUI), skill, archivo)
-    spec = importlib.util.spec_from_file_location(archivo[:-3] + "_inf", ruta)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def _json(ruta, defecto=None):
     try:
         with open(ruta, encoding="utf-8") as fh:
@@ -58,95 +58,54 @@ def _json(ruta, defecto=None):
         return defecto
 
 
-def _ultima_ronda(d):
+def rondas_embudo(d):
     base = os.path.join(d, "rondas")
-    rs = sorted(r for r in (os.listdir(base) if os.path.isdir(base) else [])
-                if os.path.exists(os.path.join(base, r, "resultados.json")))
-    return rs[-1] if rs else None
+    if not os.path.isdir(base):
+        return []
+    return sorted(r for r in os.listdir(base) if os.path.exists(os.path.join(base, r, "embudo", "resultados.json")))
 
 
-def reunir(d, min_compra=0.10, min_registro=0.20, min_evidencia=0.5):
-    """Junta en un solo diccionario todo lo que hay en la carpeta del panel."""
-    ronda = _ultima_ronda(d)
-    if not ronda:
-        raise ErrorInforme("no hay ningún recuento del panel en %s: pasa primero /panel-compradores" % d)
-    rd = os.path.join(d, "rondas", ronda)
-    panel = _json(os.path.join(rd, "resultados.json"))
-    cliente = (_json(os.path.join(rd, "panel.json")) or {}).get("cliente", {})
-    base = os.path.join(d, "rondas")
-    con_embudo = sorted(r for r in os.listdir(base) if os.path.exists(os.path.join(base, r, "embudo", "resultados.json")))
-    # El informe describe la ronda que tiene el panel de compra; la comparación, la última que la tenga.
-    principal = ronda if ronda in con_embudo else (con_embudo[-1] if con_embudo else None)
-    re_ = os.path.join(base, principal, "embudo") if principal else None
-    embudo = _json(os.path.join(re_, "resultados.json")) if re_ else None
-    economia = _json(os.path.join(re_, "economia.json")) if re_ else None
-    comparacion = None
-    for r in reversed(con_embudo):
-        comparacion = _json(os.path.join(base, r, "embudo", "comparacion.json"))
-        if comparacion:
-            break
-    objeciones = (_json(os.path.join(d, "objeciones.json")) or {}).get("objeciones", [])
-    hallazgos = _json(os.path.join(d, "hallazgos.json"), {})
-    precio = None
+def _resultados(d, ronda=None):
+    rs = rondas_embudo(d)
+    if not rs:
+        return None
+    ronda = ronda or rs[0]
+    r = _json(os.path.join(d, "rondas", ronda, "embudo", "resultados.json"))
+    if r and r.get("instrumento") != INSTRUMENTO:
+        raise ErrorInforme("la ronda %s de %s es de otro instrumento (%s); este informe necesita %s"
+                           % (ronda, d, r.get("instrumento"), INSTRUMENTO))
+    return r
+
+
+def numero(v):
+    """«2.400», «2,5», «4 €» o 2400 → número. Igual que en panel-embudo."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return v
+    t = "".join(ch for ch in str(v) if ch.isdigit() or ch in ".,-")
+    if not t:
+        return None
+    if "," in t:
+        t = t.replace(".", "").replace(",", ".")
+    elif t.count(".") == 1 and len(t.split(".")[1]) == 3:
+        t = t.replace(".", "")
+    elif t.count(".") > 1:
+        t = t.replace(".", "")
     try:
-        pm = _hermano("panel-precio", "precio.py")
-        filas, _ = pm.leer(os.path.join(rd, "respuestas"))
-        a = pm.analizar(filas)
-        precio = {"n": a["n"], "suelo": a["minimo"], "optimo": a["optimo"], "normal": a["indiferencia"], "techo": a["maximo"]}
-    except Exception:
-        precio = None
-    campana = (embudo or {}).get("campana") or {}
-    moneda = campana.get("moneda") or cliente.get("moneda", "€")
-    n = panel["respondieron"]
-
-    senales = []
-
-    def senal(ok, titulo, detalle, clave):
-        senales.append({"estado": "bien" if ok else "falla", "titulo": titulo, "detalle": detalle, "clave": clave})
-
-    ev = (panel.get("evidencia") or {}).get("parte_real")
-    if ev is not None:
-        senal(ev >= min_evidencia, "El panel duda con motivos reales",
-              "%.0f%% de las dudas sembradas salen de reseñas o datos, no de suposiciones (el listón es %.0f%%)." % (100 * ev, 100 * min_evidencia), "evidencia")
-    senal(panel["tasa_compra"] >= min_compra, "Alguien pagaría hoy",
-          "%d de %d pagarían hoy (el listón es %.0f%%)." % (panel["compran"], n, 100 * min_compra), "compra")
-    if embudo:
-        reg = embudo["pasos"][1]
-        senal(reg["tasa_amplia"] >= min_registro, "Quien llega a la página deja su email",
-              "%d de %d lo dejarían, contando el «probablemente sí» (el listón es %.0f%%)." % (reg["amplio"], embudo["respondieron"], 100 * min_registro), "registro")
-        cal = embudo["temperatura"]["caliente"]
-        senal(cal > 0, "Salen leads calientes para el equipo comercial",
-              "%d calientes, %d templados y %d fríos entre %d." % (cal, embudo["temperatura"]["templado"], embudo["temperatura"]["frio"], embudo["respondieron"]), "calientes")
-        senal(campana.get("precio") is not None, "El comprador ve un precio",
-              "La campaña %s." % ("enseña el precio" if campana.get("precio") is not None else "no dice cuánto cuesta en ningún paso"), "precio")
-    if economia and economia.get("cuadra") is not None:
-        senal(economia["cuadra"], "El objetivo cabe en el presupuesto",
-              ("Cabe." if economia["cuadra"] else "%s registros a %s %s no caben en %s %s de anuncios."
-               % (_n(economia["objetivo_registros"]), _n(economia["cpl_objetivo"], 2), moneda, _n(economia["anuncios"]), moneda)), "cuentas")
-    fallan = sum(1 for s in senales if s["estado"] == "falla")
-    if fallan == 0:
-        semaforo = {"color": "verde", "texto": "Listo para un test real", "explica": "Todas las señales pasan. Eso no lo hace rentable: lo hace digno de probarse con gente de verdad."}
-    elif fallan <= 2:
-        semaforo = {"color": "ambar", "texto": "Ajustar antes de gastar", "explica": "Hay %d señal%s que no pasa%s. Se corrige y se repite la ronda." % (fallan, "" if fallan == 1 else "es", "" if fallan == 1 else "n")}
-    else:
-        semaforo = {"color": "rojo", "texto": "No lanzar así", "explica": "%d de %d señales no pasan. Gastar el presupuesto ahora es pagar por averiguar lo que ya se ve aquí." % (fallan, len(senales))}
-
-    datos = {
-        "meta": {"hecho": datetime.date.today().isoformat(), "ronda": ronda, "n": n, "negocio": panel.get("negocio", ""),
-                 "moneda": moneda, "periodo": campana.get("periodo", "al mes"), "objetivo": cliente.get("objetivo", ""),
-                 "listones": {"compra": min_compra, "registro": min_registro, "evidencia": min_evidencia}},
-        "hallazgos": hallazgos, "semaforo": semaforo, "senales": senales,
-        "panel": {k: panel.get(k) for k in ("compran", "casi", "no_compran", "tasa_compra", "reparto_intencion", "por_que_no",
-                                             "por_segmento", "por_comportamiento", "dudas_nuevas", "cambiaria", "evidencia")},
-        "embudo": embudo, "economia": economia, "precio": precio, "objeciones": objeciones, "campana": campana,
-        "comparacion": comparacion,
-    }
-    datos["meta"]["ronda_embudo"] = principal
-    datos["prompt"] = prompt_correccion(datos)
-    return datos
+        return float(t)
+    except ValueError:
+        return None
 
 
-# ── números y texto ─────────────────────────────────────────────────────────────
+def _medias(ruta=None):
+    m = _json(ruta or os.path.join(AQUI, "medias.json"))
+    if not m:
+        raise ErrorInforme("no encuentro medias.json")
+    return m
+
+
+# ── números ─────────────────────────────────────────────────────────────────────
 def _n(x, dec=0):
     if x is None:
         return "—"
@@ -158,14 +117,212 @@ def e(s):
     return html.escape(str(s), quote=True)
 
 
+def indice(media, neg, pos):
+    """Dónde cae la campaña entre la oferta mala (0) y la buena (100) de control."""
+    if None in (media, neg, pos) or pos - neg < 0.5:
+        return None
+    return max(0.0, min(100.0, 100.0 * (media - neg) / (pos - neg)))
+
+
+def color(idx):
+    if idx is None:
+        return "gris"
+    return "verde" if idx >= 66 else ("ambar" if idx >= 33 else "rojo")
+
+
+def modelo(p, anuncios):
+    """El embudo de dinero. La misma fórmula que los faders del dashboard (JS_FADERS)."""
+    imp = anuncios / p["cpm"] * 1000 if p["cpm"] else 0
+    clics = imp * p["ctr"] / 100
+    reg = clics * p["conversion"] / 100
+    cont = reg * p["contestan"] / 100
+    demos = cont * p["demo"] / 100
+    clientes = demos * p["cierre"] / 100
+    ltv = p["precio"] / (p["churn"] / 100) if p["churn"] else None
+    cac = anuncios / clientes if clientes else None
+    return {"impresiones": imp, "clics": clics, "registros": reg, "contestan": cont, "demos": demos, "clientes": clientes,
+            "cpc": anuncios / clics if clics else None, "cpl": anuncios / reg if reg else None, "cac": cac,
+            "mrr": clientes * p["precio"], "ltv": ltv, "ltv_cac": (ltv / cac) if (ltv and cac) else None,
+            "meses": (cac / p["precio"]) if (cac and p["precio"]) else None}
+
+
+# ── juntar ──────────────────────────────────────────────────────────────────────
+def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=None):
+    rs = rondas_embudo(d)
+    if not rs:
+        raise ErrorInforme("no hay ningún recuento del embudo en %s: pasa primero /panel-embudo" % d)
+    ronda = ronda or rs[0]
+    res = _resultados(d, ronda)
+    if repeticion is None:
+        otras = [r for r in rs if r != ronda]
+        repeticion = otras[0] if otras else None
+    rep = _resultados(d, repeticion) if repeticion else None
+    if rep and (rep.get("campana") or {}).get("nombre") != (res.get("campana") or {}).get("nombre"):
+        rep = None  # no es una repetición de la misma campaña
+    positivo = positivo or os.path.join(d, "controles", "positivo")
+    negativo = negativo or os.path.join(d, "controles", "negativo")
+    pos, neg = _resultados(positivo), _resultados(negativo)
+    med = _medias(medias)
+    hall = _json(os.path.join(d, "hallazgos.json"), {}) or {}
+    campana = res.get("campana") or {}
+    moneda = campana.get("moneda", "€")
+    n = res["respondieron"]
+    supuestos = set(res.get("supuestos") or campana.get("supuestos") or [])
+    pmap = lambda r: {p["clave"]: p for p in (r or {}).get("pasos", [])}
+    P, PP, PN, PR = pmap(res), pmap(pos), pmap(neg), pmap(rep)
+
+    pasos = []
+    for p in res["pasos"]:
+        k = p["clave"]
+        i = indice(p["media"], PN.get(k, {}).get("media"), PP.get(k, {}).get("media"))
+        ir = indice(PR[k]["media"], PN.get(k, {}).get("media"), PP.get(k, {}).get("media")) if k in PR else None
+        top = sorted(((m, c) for m, c in (p.get("motivos_de_los_que_no") or {}).items() if m != "ninguno"), key=lambda x: -x[1])
+        citas = []
+        motivo_top = top[0][0] if top else None
+        for c in sorted(res.get("compradores", []), key=lambda c: (c["motivos"].get(k) != motivo_top, c.get(k) or 9)):
+            if c.get(k) is not None and c[k] < 3 and c.get("textos", {}).get(k):
+                citas.append({"id": c["id"], "nombre": c["nombre"], "texto": c["textos"][k], "motivo": c["motivos"].get(k)})
+            if len(citas) == 2:
+                break
+        pasos.append({
+            "clave": k, "nombre": p["nombre"], "apartado": APARTADO.get(k, p["nombre"]), "supuesto": k in supuestos or p.get("supuesto"),
+            "media": p["media"], "media_rep": PR.get(k, {}).get("media"), "media_pos": PP.get(k, {}).get("media"), "media_neg": PN.get(k, {}).get("media"),
+            "indice": i, "indice_rep": ir, "color": color(i),
+            "si": p["si_o_probable"], "reparto": {c: p[c] for c, _, _ in CATS}, "motivos": top, "citas": citas,
+            "solidez": "por-probar" if (k in supuestos or p.get("supuesto")) else "probable",
+        })
+    validos = [p["indice"] for p in pasos if p["indice"] is not None]
+    validos_rep = [p["indice_rep"] for p in pasos if p["indice_rep"] is not None]
+    global_ = sum(validos) / len(validos) if validos else None
+    global_rep = sum(validos_rep) / len(validos_rep) if len(validos_rep) == len(validos) and validos_rep else None
+
+    # Fiabilidad: ¿distingue la buena de la mala? ¿cuánto se mueve al repetir?
+    separa = sum(1 for p in pasos if p["media_pos"] is not None and p["media_neg"] is not None and p["media_pos"] - p["media_neg"] >= 0.5)
+    ruido = max((abs(p["media"] - p["media_rep"]) for p in pasos if p["media_rep"] is not None), default=None)
+    comp = {}
+    for nombre, otro in (("repeticion", rep), ("positivo", pos), ("negativo", neg)):
+        if otro:
+            comp[nombre] = _signos(res, otro)
+    fiab = {"pasos": len(pasos), "separa": separa, "ruido": ruido, "acuerdo": res.get("acuerdo"),
+            "comparaciones": comp, "n_controles": (pos or {}).get("respondieron"),
+            "control_positivo": (pos or {}).get("campana", {}).get("nombre"), "control_negativo": (neg or {}).get("campana", {}).get("nombre")}
+
+    # Cuentas del plan y escenarios con medias de mercado.
+    pre = {k: numero(v) for k, v in (campana.get("presupuesto") or {}).items()}
+    anuncios = pre.get("anuncios")
+    eco = None
+    if anuncios:
+        obj, cpl_obj, imp, ctr = pre.get("objetivo_registros"), pre.get("cpl_objetivo"), pre.get("impresiones_objetivo"), pre.get("ctr_objetivo")
+        eco = {"total": pre.get("total"), "anuncios": anuncios, "objetivo": obj, "cpl_objetivo": cpl_obj,
+               "cuadra": (obj * cpl_obj <= anuncios) if (obj and cpl_obj) else None,
+               "registros_al_cpl": anuncios / cpl_obj if cpl_obj else None, "cpl_necesario": anuncios / obj if obj else None,
+               "impresiones": imp, "ctr": ctr}
+        if imp and ctr:
+            eco.update({"clics": imp * ctr, "cpm_implicito": anuncios / imp * 1000, "conversion_implicita": obj / (imp * ctr) if obj else None})
+    base = {p["clave"]: p["media"] for p in med["parametros"]}
+    escenarios = []
+    if eco:
+        plan = dict(base)
+        if eco.get("cpm_implicito"):
+            plan.update({"cpm": round(eco["cpm_implicito"], 2), "ctr": round(100 * eco["ctr"], 2)})
+        if eco.get("conversion_implicita"):
+            plan["conversion"] = round(100 * eco["conversion_implicita"], 2)
+        mejor = dict(base, ctr=2.0, conversion=8.0)
+        for clave, nombre, desc, p in (
+                ("plan", "Lo que supone el plan", "El coste por mil, los clics y la conversión que hacen falta para los 1.500 registros; lo demás, medias.", plan),
+                ("mercado", "Con las medias del mercado", "Todo con las medias publicadas (o el supuesto marcado donde no las hay).", base),
+                ("mejorado", "Si se corrige el anuncio y la página", "Objetivo, no medido: 2 % de clics y 8 % de registro, el techo habitual de una buena lista de espera.", mejor)):
+            escenarios.append({"clave": clave, "nombre": nombre, "desc": desc, "p": p, "r": modelo(p, anuncios)})
+
+    # Precio y temas.
+    sin_precio = campana.get("precio") is None
+    temas = []
+    for t in res.get("temas", []):
+        libres = t.get("libres") or 0
+        tasa = (t["libres_nombran"] / libres) if libres else 0
+        tasa_s = (t["sembrados_nombran"] / t["sembrados"]) if t.get("sembrados") else None
+        if tasa >= 0.3 and not t.get("el_estimulo_lo_nombra"):
+            clase = ("espontaneo", "Sale solo")
+        elif tasa >= 0.3:
+            clase = ("reaccion", "Reacción a la campaña")
+        elif tasa_s is not None and tasa_s >= 0.5 and tasa < 0.1:
+            clase = ("artefacto", "Lo pusimos nosotros")
+        else:
+            clase = ("debil", "Señal débil")
+        temas.append(dict(t, tasa=tasa, tasa_sembrados=tasa_s, clase=clase[0], clase_txt=clase[1]))
+    tprecio = next((t for t in temas if t["tema"] == "precio"), None)
+
+    # Semáforos por apartado.
+    tiles = []
+    for p in pasos:
+        tiles.append({"clave": p["clave"], "titulo": p["apartado"], "color": p["color"], "num": p["indice"],
+                      "num_txt": "%s/100" % _n(p["indice"]) if p["indice"] is not None else "—",
+                      "detalle": "%d de %d dicen sí o probablemente sí" % (p["si"], n), "solidez": p["solidez"]})
+    if sin_precio:
+        det = "No aparece en ningún paso"
+        if tprecio and tprecio.get("libres"):
+            det += "; %d de %d lo sacan solos" % (tprecio["libres_nombran"], tprecio["libres"])
+        tiles.append({"clave": "precio", "titulo": "El precio", "color": "rojo", "num": None, "num_txt": "Sin precio", "detalle": det, "solidez": "probable"})
+    if eco and eco.get("cuadra") is not None:
+        conv = eco.get("conversion_implicita")
+        det = ("Cabe en el presupuesto" if eco["cuadra"] else
+               "%s registros a %s %s no caben en %s %s" % (_n(eco["objetivo"]), _n(eco["cpl_objetivo"]), moneda, _n(anuncios), moneda))
+        if conv:
+            det += "; el plan supone que se apunta el %s %% de quien llega" % _n(100 * conv)
+        tiles.append({"clave": "cuentas", "titulo": "Las cuentas", "color": "verde" if eco["cuadra"] and (not conv or conv <= 0.12) else "rojo",
+                      "num": None, "num_txt": ("Cuadran" if eco["cuadra"] and (not conv or conv <= 0.12) else "No cuadran"), "detalle": det, "solidez": "firme"})
+    rojos = sum(1 for t in tiles if t["color"] == "rojo")
+    if global_ is None:
+        sem = {"color": "gris", "texto": "Sin controles", "explica": "Faltan los controles: sin ellos no se puede situar la campaña."}
+    elif global_ < 33 or rojos >= 3:
+        sem = {"color": "rojo", "texto": "No gastar el presupuesto así",
+               "explica": "%d de %d apartados en rojo. Se corrige con los cambios de este informe y se vuelve a pasar por el panel." % (rojos, len(tiles))}
+    elif global_ < 66 or rojos:
+        sem = {"color": "ambar", "texto": "Ajustar antes de gastar", "explica": "%d apartado%s en rojo." % (rojos, "" if rojos == 1 else "s")}
+    else:
+        sem = {"color": "verde", "texto": "Listo para un test con dinero real", "explica": "Ningún apartado en rojo. Eso no lo hace rentable: lo hace digno de probarse."}
+
+    datos = {
+        "meta": {"hecho": datetime.date.today().isoformat(), "ronda": ronda, "repeticion": repeticion if rep else None, "n": n,
+                 "moneda": moneda, "periodo": campana.get("periodo", "al mes"), "instrumento": res.get("instrumento"),
+                 "sin_precio": sin_precio, "supuestos": sorted(supuestos)},
+        "hallazgos": hall, "semaforo": sem, "tiles": tiles, "global": global_, "global_rep": global_rep,
+        "pasos": pasos, "fiabilidad": fiab, "economia": eco, "escenarios": escenarios, "medias": med,
+        "temas": temas, "temperatura": res.get("temperatura"), "canales": res.get("canales"), "opciones": res.get("opciones"),
+        "precio_max": res.get("precio_max"), "compradores": res.get("compradores", []), "campana": campana,
+    }
+    datos["prompt"] = prompt_correccion(datos)
+    return datos
+
+
+def _signos(a, b):
+    """Prueba de los signos por paso entre dos rondas con los mismos compradores."""
+    from math import comb
+    ca = {c["id"]: c for c in a.get("compradores", [])}
+    cb = {c["id"]: c for c in b.get("compradores", [])}
+    out = []
+    for p in a["pasos"]:
+        k = p["clave"]
+        sube = baja = 0
+        for i, c in ca.items():
+            if i in cb and c.get(k) is not None and cb[i].get(k) is not None:
+                if cb[i][k] > c[k]:
+                    sube += 1
+                elif cb[i][k] < c[k]:
+                    baja += 1
+        m = sube + baja
+        pv = min(1.0, 2 * sum(comb(m, j) for j in range(0, min(sube, baja) + 1)) / 2 ** m) if m else 1.0
+        out.append({"clave": k, "sube": sube, "baja": baja, "p": pv, "se_nota": pv < 0.05})
+    return out
+
+
 # ── gráficas (SVG) ──────────────────────────────────────────────────────────────
-def _svg(w, h, cuerpo, titulo):
-    return ('<div class="gw"><svg class="g" style="max-width:%dpx;min-width:%dpx" viewBox="0 0 %d %d" role="img" aria-label="%s">%s</svg></div>'
-            % (int(w * 1.45), min(w, 280), w, h, e(titulo), cuerpo))
+def _svg(w, h, cuerpo, titulo, ancho_max=None):
+    return ('<div class="gw"><svg class="g" style="max-width:%dpx" viewBox="0 0 %d %d" role="img" aria-label="%s">%s</svg></div>'
+            % (ancho_max or int(w * 1.4), w, h, e(titulo), cuerpo))
 
 
 def _barra(x, y, w, h, clase, tip="", r=4):
-    """Barra horizontal con el extremo del dato redondeado y el arranque recto."""
     if w <= 0:
         return ""
     r = min(r, w, h / 2)
@@ -174,105 +331,131 @@ def _barra(x, y, w, h, clase, tip="", r=4):
     return '<path class="%s" d="%s" data-tip="%s"/>' % (clase, d, e(tip))
 
 
-def barras_apiladas(filas, titulo, ancho=420, clase="s1", maximo=None):
-    """Como `barras`, con el nombre encima de la barra: para nombres largos y pantallas estrechas."""
-    mx = maximo or max([f[1] for f in filas] + [1])
-    zona, alto_f, out = ancho - 44, 46, []
-    for i, f in enumerate(filas):
-        y = 4 + i * alto_f
-        out.append('<text class="t-eje" x="0" y="%d">%s</text>' % (y + 13, e(f[0])))
-        w = zona * f[1] / mx
-        out.append('<line class="base" x1="0" y1="%d" x2="0" y2="%d"/>' % (y + 19, y + 39))
-        out.append(_barra(0, y + 21, w, 16, f[3] if len(f) > 3 and f[3] else clase, f[2] if len(f) > 2 else ""))
-        out.append('<text class="t-val" x="%.1f" y="%d">%s</text>' % (w + 8, y + 34, _n(f[1])))
-    return _svg(ancho, 4 + len(filas) * alto_f, "".join(out), titulo)
-
-
-def barras(filas, titulo, unidad="", ancho=560, etiqueta=190, clase="s1", maximo=None, nota=None):
-    """filas: [(nombre, valor, tip, clase_opcional)]. Una sola serie: sin leyenda."""
-    alto_f, y0 = 34, 6
-    mx = maximo or max([v for _, v, *_ in filas] + [1])
-    zona = ancho - etiqueta - 46 - 7 * len(_n(mx)) - (8 * len(unidad) + 6 if unidad else 0)
-    out = []
-    for i, f in enumerate(filas):
-        nombre, v = f[0], f[1]
-        tip = f[2] if len(f) > 2 and f[2] else "%s: %s %s" % (nombre, _n(v), unidad)
-        cl = f[3] if len(f) > 3 and f[3] else clase
-        y = y0 + i * alto_f
-        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 16, e(nombre)))
-        out.append('<line class="base" x1="%d" y1="%d" x2="%d" y2="%d"/>' % (etiqueta, y, etiqueta, y + 22))
-        w = zona * v / mx if mx else 0
-        out.append(_barra(etiqueta, y + 2, max(w, 0), 18, cl, tip))
-        out.append('<text class="t-val" x="%.1f" y="%d">%s%s</text>' % (etiqueta + max(w, 0) + 8, y + 16, _n(v), (" " + unidad) if unidad else ""))
-    h = y0 + len(filas) * alto_f
-    return _svg(ancho, h, "".join(out), titulo) + (('<p class="evi" style="margin:8px 0 0">%s</p>' % e(nota)) if nota else "")
-
-
-def likert(pasos, n, titulo, ancho=560, etiqueta=170):
-    """Una fila por paso; cinco tramos del no (rojo) al sí (azul) con gris en medio."""
-    alto_f, y0, zona = 40, 4, ancho - etiqueta - 8
-    out = []
-    for i, p in enumerate(pasos):
-        y = y0 + i * alto_f
-        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 19, e(p["nombre"])))
-        x = etiqueta
-        for v in range(1, 6):
-            c = p["reparto"].get(str(v), 0)
-            if not c:
-                continue
-            w = zona * c / n
-            out.append('<rect class="l%d" x="%.1f" y="%d" width="%.1f" height="24" rx="2" data-tip="%s"/>' % (
-                v, x + 1, y + 2, max(w - 2, 1), e("%s · %s: %d de %d" % (p["nombre"], ESCALA[v], c, n))))
-            if w > 26:
-                out.append('<text class="t-dentro l%dt" x="%.1f" y="%d" text-anchor="middle">%d</text>' % (v, x + w / 2, y + 19, c))
-            x += w
-    return _svg(ancho, y0 + len(pasos) * alto_f, "".join(out), titulo)
-
-
-def leyenda_likert():
-    return '<div class="ley">' + "".join('<span><i class="l%d"></i>%s</span>' % (v, ESCALA[v]) for v in range(1, 6)) + "</div>"
-
-
-def rango_precio(pr, puntos, moneda, titulo, ancho=560):
-    """Banda del suelo al techo, marca del óptimo y un punto por comprador."""
-    suelo, techo, opt = pr.get("suelo"), pr.get("techo"), pr.get("optimo")
-    if suelo is None or techo is None:
+def g_regla(d, ancho=640):
+    """La campaña entre la oferta mala (0) y la buena (100) de control."""
+    g, gr = d["global"], d["global_rep"]
+    if g is None:
         return ""
-    mx = max([techo * 1.35] + puntos) if puntos else techo * 1.35
-    x0, x1, y = 20, ancho - 20, 62
-    sx = lambda v: x0 + (x1 - x0) * v / mx
-    out = ['<line class="eje" x1="%d" y1="%d" x2="%d" y2="%d"/>' % (x0, y, x1, y)]
-    paso = 10 if mx <= 80 else (25 if mx <= 250 else 100)
-    v = 0
-    while v <= mx:
-        out.append('<line class="eje" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/><text class="t-nota" x="%.1f" y="%d" text-anchor="middle">%s</text>'
-                   % (sx(v), y, sx(v), y + 5, sx(v), y + 19, _n(v)))
-        v += paso
-    out.append('<rect class="banda" x="%.1f" y="%d" width="%.1f" height="26" rx="4" data-tip="%s"/>' % (
-        sx(suelo), y - 34, sx(techo) - sx(suelo), e("Rango aceptable: de %s a %s %s" % (_n(suelo, 2), _n(techo, 2), moneda))))
-    if opt is not None:
-        out.append('<line class="marca" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % (sx(opt), y - 40, sx(opt), y - 2))
-        out.append('<text class="t-val" x="%.1f" y="%d" text-anchor="middle">óptimo %s</text>' % (sx(opt), y - 46, _n(opt, 2)))
-    out.append('<text class="t-nota" x="%.1f" y="%d" text-anchor="end">suelo %s</text>' % (sx(suelo) - 6, y - 17, _n(suelo, 2)))
-    out.append('<text class="t-nota" x="%.1f" y="%d">techo %s</text>' % (sx(techo) + 6, y - 17, _n(techo, 2)))
-    vistos = {}
-    for p in sorted(puntos):
-        k = vistos.get(p, 0)
-        vistos[p] = k + 1
-        out.append('<circle class="punto" cx="%.1f" cy="%.1f" r="4" data-tip="%s"/>' % (
-            sx(p), y + 34 + k * 10, e("Un comprador: lo máximo que pagaría son %s %s" % (_n(p), moneda))))
-    alto = y + 44 + (max(vistos.values()) if vistos else 0) * 10
-    out.append('<text class="t-nota" x="%d" y="%d">Cada punto es lo máximo que pagaría un comprador (%s).</text>' % (x0, alto + 8, e(moneda)))
-    return _svg(ancho, alto + 16, "".join(out), titulo)
+    x0, x1, y = 16, ancho - 16, 46
+    sx = lambda v: x0 + (x1 - x0) * v / 100
+    out = []
+    for a, b, cl in ((0, 33, "z-rojo"), (33, 66, "z-ambar"), (66, 100, "z-verde")):
+        out.append('<rect class="%s" x="%.1f" y="%d" width="%.1f" height="14" rx="3"/>' % (cl, sx(a) + (1 if a else 0), y, sx(b) - sx(a) - (2 if a or b < 100 else 0), ))
+    out.append('<text class="t-nota" x="%d" y="%d">0 · oferta mala de control</text>' % (x0, y + 32))
+    out.append('<text class="t-nota" x="%d" y="%d" text-anchor="end">oferta buena de control · 100</text>' % (x1, y + 32))
+    if gr is not None:
+        out.append('<line class="marca-rep" x1="%.1f" y1="%d" x2="%.1f" y2="%d" data-tip="%s"/>' % (
+            sx(gr), y - 6, sx(gr), y + 20, e("Repitiendo la misma campaña con los mismos compradores: %s" % _n(gr))))
+    out.append('<path class="marca" d="M%.1f %d l-7 -11 h14 z" data-tip="%s"/>' % (sx(g), y - 2, e("La campaña: %s sobre 100" % _n(g))))
+    out.append('<text class="t-grande" x="%.1f" y="%d" text-anchor="middle">%s</text>' % (min(max(sx(g), x0 + 30), x1 - 30), y - 17, _n(g)))
+    return _svg(ancho, y + 40, "".join(out), "Dónde cae la campaña entre una oferta mala y una buena", ancho_max=ancho * 1.2)
+
+
+def g_controles(d, ancho=600, etiqueta=170):
+    """Por paso: nota media de la oferta mala, la campaña (y su repetición) y la buena, en la escala 1–5."""
+    filas = d["pasos"]
+    x0, x1 = etiqueta, ancho - 14
+    sx = lambda v: x0 + (x1 - x0) * (v - 1) / 4
+    alto, y0 = 36, 26
+    out = []
+    for v in range(1, 6):
+        out.append('<line class="eje" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % (sx(v), y0 - 6, sx(v), y0 + alto * len(filas) - 10))
+        out.append('<text class="t-nota" x="%.1f" y="%d" text-anchor="middle">%d</text>' % (sx(v), y0 - 10, v))
+    for i, p in enumerate(filas):
+        y = y0 + i * alto + 8
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s%s</text>' % (etiqueta - 12, y + 4, e(p["nombre"]), " *" if p["supuesto"] else ""))
+        vals = [v for v in (p["media_neg"], p["media"], p["media_pos"]) if v is not None]
+        if len(vals) > 1:
+            out.append('<line class="rango" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % (sx(min(vals)), y, sx(max(vals)), y))
+        if p["media_rep"] is not None:
+            out.append('<circle class="d-rep" cx="%.1f" cy="%d" r="6" data-tip="%s"/>' % (sx(p["media_rep"]), y, e("%s · repetición: %s" % (p["nombre"], _n(p["media_rep"], 2)))))
+        for v, cl, nom in ((p["media_neg"], "d-neg", "oferta mala"), (p["media_pos"], "d-pos", "oferta buena"), (p["media"], "d-cam", "la campaña")):
+            if v is not None:
+                out.append('<circle class="%s" cx="%.1f" cy="%d" r="6.5" data-tip="%s"/>' % (cl, sx(v), y, e("%s · %s: %s de 5" % (p["nombre"], nom, _n(v, 2)))))
+    svg = _svg(ancho, y0 + alto * len(filas), "".join(out), "Nota media por paso: oferta mala, campaña y oferta buena")
+    ley = ('<div class="ley"><span><i class="d-neg"></i>Oferta mala de control</span><span><i class="d-cam"></i>La campaña</span>'
+           '<span><i class="d-pos"></i>Oferta buena de control</span>%s</div>' % ('<span><i class="d-rep"></i>La campaña, repetida</span>' if d["global_rep"] is not None else ""))
+    return svg + ley
+
+
+def g_embudo(d, ancho=600, etiqueta=170):
+    """Una fila por paso: cuántos dicen no, no lo saben, probablemente sí y sí."""
+    n = d["meta"]["n"]
+    alto, y0, zona = 40, 4, ancho - etiqueta - 8
+    out = []
+    for i, p in enumerate(d["pasos"]):
+        y = y0 + i * alto
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s%s</text>' % (etiqueta - 10, y + 19, e(p["nombre"]), " *" if p["supuesto"] else ""))
+        x = etiqueta
+        for c, nom, cl in CATS:
+            v = p["reparto"].get(c, 0)
+            if not v:
+                continue
+            w = zona * v / n
+            out.append('<rect class="%s" x="%.1f" y="%d" width="%.1f" height="24" rx="3" data-tip="%s"/>' % (cl, x + 1, y + 2, max(w - 2, 1), e("%s · %s: %d de %d" % (p["nombre"], nom, v, n))))
+            if w > 24:
+                out.append('<text class="t-dentro %st" x="%.1f" y="%d" text-anchor="middle">%d</text>' % (cl, x + w / 2, y + 19, v))
+            x += w
+    ley = '<div class="ley">' + "".join('<span><i class="%s"></i>%s</span>' % (cl, nom) for _, nom, cl in CATS) + "</div>"
+    return _svg(ancho, y0 + len(d["pasos"]) * alto, "".join(out), "Qué contestan en cada paso") + ley
+
+
+def g_temas(d, ancho=600, etiqueta=170):
+    """Qué parte de los compradores que NO traían el tema en su ficha lo nombran solos."""
+    ts = [t for t in d["temas"] if t.get("libres")]
+    if not ts:
+        return ""
+    alto, y0, zona = 40, 4, ancho - etiqueta - 70
+    out = []
+    for i, t in enumerate(sorted(ts, key=lambda t: -t["tasa"])):
+        y = y0 + i * alto
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 14, e(t["tema"].capitalize())))
+        out.append('<text class="t-nota" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 29, e(t["clase_txt"])))
+        out.append('<rect class="pista" x="%d" y="%d" width="%d" height="16" rx="4"/>' % (etiqueta, y + 6, zona))
+        cl = {"espontaneo": "s1", "reaccion": "s2", "artefacto": "s0", "debil": "s0"}[t["clase"]]
+        out.append(_barra(etiqueta, y + 6, zona * t["tasa"], 16, cl, "%s: lo nombran %d de los %d que no lo traían en su ficha%s" % (
+            t["tema"], t["libres_nombran"], t["libres"], " · la campaña lo menciona" if t.get("el_estimulo_lo_nombra") else "")))
+        out.append('<text class="t-val" x="%d" y="%d">%d de %d</text>' % (etiqueta + zona + 8, y + 19, t["libres_nombran"], t["libres"]))
+    ley = ('<div class="ley"><span><i class="s1"></i>Sale solo: la campaña no lo nombra</span><span><i class="s2"></i>Reacción a algo que dice la campaña</span>'
+           '<span><i class="s0"></i>No cuenta como hallazgo</span></div>')
+    return _svg(ancho, y0 + len(ts) * alto, "".join(out), "Temas que salen solos") + ley
+
+
+def g_escenarios(d, ancho=600, etiqueta=230):
+    esc, eco = d["escenarios"], d["economia"]
+    if not esc:
+        return ""
+    obj = eco.get("objetivo") or 0
+    mx = max([obj] + [s["r"]["registros"] for s in esc]) * 1.08
+    alto, y0, zona = 40, 8, ancho - etiqueta - 80
+    out = []
+    for i, s in enumerate(esc):
+        y = y0 + i * alto
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 17, e(s["nombre"])))
+        out.append('<line class="eje" x1="%d" y1="%d" x2="%d" y2="%d"/>' % (etiqueta, y, etiqueta, y + 26))
+        cl = {"plan": "hueca", "mercado": "s1", "mejorado": "s2"}[s["clave"]]
+        out.append(_barra(etiqueta, y + 4, zona * s["r"]["registros"] / mx, 18, cl, "%s: %s registros a %s %s cada uno" % (
+            s["nombre"], _n(s["r"]["registros"]), _n(s["r"]["cpl"], 2), d["meta"]["moneda"])))
+        out.append('<text class="t-val" x="%.1f" y="%d">%s</text>' % (etiqueta + zona * s["r"]["registros"] / mx + 8, y + 18, _n(s["r"]["registros"])))
+    if obj:
+        xo = etiqueta + zona * obj / mx
+        out.append('<line class="objetivo" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % (xo, 0, xo, y0 + alto * len(esc) - 8))
+    return _svg(ancho, y0 + alto * len(esc), "".join(out), "Registros que salen de los anuncios en cada escenario") + (
+        '<p class="evi">La línea vertical es el objetivo de la campaña: %s registros.</p>' % _n(obj) if obj else "")
 
 
 # ── piezas de página ────────────────────────────────────────────────────────────
-ICONO = {"bien": "✓", "falla": "✕", "verde": "●", "ambar": "▲", "rojo": "■"}
+ICONO = {"verde": "●", "ambar": "▲", "rojo": "■", "gris": "○"}
 
 
 def chip(tipo):
     nombre, expl = TIPOS.get(tipo, (tipo, ""))
     return '<span class="chip chip-%s" title="%s">%s</span>' % (e(tipo), e(expl), e(nombre))
+
+
+def chip_solidez(s):
+    nombre, expl = SOLIDEZ.get(s, (s, ""))
+    return '<span class="sol sol-%s" title="%s">%s</span>' % (e(s), e(expl), e(nombre))
 
 
 def bloque_semaforo(d):
@@ -281,197 +464,48 @@ def bloque_semaforo(d):
             '<div class="sem-e">%s</div></div></div>' % (s["color"], ICONO[s["color"]], e(s["texto"]), e(s["explica"])))
 
 
-def bloque_senales(d):
-    return '<ul class="senales">' + "".join(
-        '<li class="sen-%s"><span class="sen-ico" aria-hidden="true">%s</span><div><b>%s</b><span>%s</span></div><em>%s</em></li>'
-        % (s["estado"], ICONO[s["estado"]], e(s["titulo"]), e(s["detalle"]), "Pasa" if s["estado"] == "bien" else "No pasa")
-        for s in d["senales"]) + "</ul>"
+def bloque_tiles(d):
+    out = []
+    for t in d["tiles"]:
+        out.append('<div class="tile t-%s"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>%s</b></div>'
+                   '<div class="tile-num">%s</div><div class="tile-det">%s</div>%s</div>'
+                   % (t["color"], ICONO[t["color"]], e(t["titulo"]), e(t["num_txt"]), e(t["detalle"]), chip_solidez(t["solidez"])))
+    f = d["fiabilidad"]
+    if f["pasos"]:
+        ok = f["separa"] == f["pasos"]
+        det = "Separa la oferta buena de la mala en %d de %d pasos" % (f["separa"], f["pasos"])
+        if f["ruido"] is not None:
+            det += "; al repetir, se mueve como mucho %s puntos" % _n(f["ruido"], 1)
+        out.append('<div class="tile t-%s t-fiab"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>¿Es de fiar el panel?</b></div>'
+                   '<div class="tile-num">%s</div><div class="tile-det">%s</div><span class="sol sol-firme">Control</span></div>'
+                   % ("verde" if ok else "ambar", "✓" if ok else "▲", "Sí" if ok else "En parte", e(det)))
+    return '<div class="tiles">' + "".join(out) + "</div>"
 
 
 def cifras(d):
-    m, p, emb, pr, ec = d["meta"], d["panel"], d["embudo"], d["precio"], d["economia"]
-    c = [("%d de %d" % (p["compran"], m["n"]), "pagarían hoy", "simulado")]
-    if emb:
-        reg = emb["pasos"][1]
-        c.append(("%d de %d" % (reg["amplio"], emb["respondieron"]), "dejarían su email al llegar a la página", "simulado"))
-        c.append(("%d" % emb["temperatura"]["caliente"], "leads calientes para el equipo comercial", "simulado"))
-    if pr and pr.get("suelo") is not None:
-        c.append(("%s – %s %s" % (_n(pr["suelo"], 2), _n(pr["techo"], 2), m["moneda"]), "rango de precio aceptable, %s" % m["periodo"], "simulado"))
-    if ec and ec.get("cpl_necesario"):
-        c.append(("%s %s" % (_n(ec["cpl_necesario"], 2), m["moneda"]), "coste por registro que exige el objetivo", "calculo"))
+    m, eco = d["meta"], d["economia"]
+    pago = next((p for p in d["pasos"] if p["clave"] == "pago"), None)
+    c = []
+    if pago:
+        c.append(("%d de %d" % (pago["reparto"]["lo_hace"], m["n"]), "pagarían el primer mes con seguridad el día del lanzamiento", "simulado"))
+    if eco and eco.get("conversion_implicita"):
+        med = next(p for p in d["medias"]["parametros"] if p["clave"] == "conversion")
+        c.append(("%s %% vs %s %%" % (_n(100 * eco["conversion_implicita"]), _n(med["media"], 1)), "registro que supone el plan frente a la mediana publicada", "calculo"))
+    t = next((t for t in d["temas"] if t["tema"] == "precio"), None)
+    if t and t.get("libres") and m["sin_precio"]:
+        c.append(("%d de %d" % (t["libres_nombran"], t["libres"]), "sacan el precio sin que se lo pongamos en la ficha", "simulado"))
     return '<div class="cifras">' + "".join(
         '<div class="cifra"><div class="num">%s</div><div class="que">%s</div>%s</div>' % (e(a), e(b), chip(t)) for a, b, t in c) + "</div>"
 
 
-def g_embudo(d, ancho=560):
-    emb = d["embudo"]
-    if not emb:
-        return ""
-    return likert(emb["pasos"], emb["respondieron"], "Qué contestan en cada paso del embudo", ancho, 170 if ancho >= 520 else 132) + leyenda_likert()
-
-
-def g_frenos(d, ancho=560):
-    emb = d["embudo"]
-    if not emb:
-        return ""
-    orden = ["anuncio", "pagina", "contacto", "llamada", "pago", "ninguno"]
-    filas = [(NOMBRE_FRENO[k], len(emb["frenos"].get(k, [])), "%s: %d de %d" % (NOMBRE_FRENO[k], len(emb["frenos"].get(k, [])), emb["respondieron"]))
-             for k in orden]
-    return barras(filas, "Dónde se baja cada comprador", maximo=emb["respondieron"], etiqueta=200, ancho=ancho)
-
-
-def g_temperatura(d, ancho=560):
-    emb = d["embudo"]
-    if not emb:
-        return ""
-    t, n = emb["temperatura"], emb["respondieron"]
-    filas = [("Fríos · no contestarían", t["frio"]), ("Templados · quizá contestan", t["templado"]), ("Calientes · aceptan la llamada", t["caliente"])]
-    return barras([(a, b, "%s: %d de %d" % (a, b, n)) for a, b in filas], "Temperatura de los leads", maximo=n, etiqueta=210, ancho=ancho)
-
-
-def g_canales(d, ancho=560):
-    emb = d["embudo"]
-    if not emb:
-        return ""
-    nombres = {"email": "Email", "whatsapp": "WhatsApp", "llamada": "Llamada", "ninguno": "Que no me hablen"}
-    filas = [(nombres[k], emb["canales"].get(k, 0)) for k in ("email", "whatsapp", "llamada", "ninguno")]
-    return barras([(a, b, "%s: %d de %d" % (a, b, emb["respondieron"])) for a, b in filas], "Por dónde prefieren que les hablen", maximo=emb["respondieron"], etiqueta=150, ancho=ancho)
-
-
-def g_opciones(d, ancho=560):
-    emb = d["embudo"]
-    if not emb or not emb.get("opciones"):
-        return ""
-    filas = sorted(emb["opciones"].items(), key=lambda kv: -kv[1])
-    return barras([(k.capitalize(), v, "%s: %d de %d" % (k, v, emb["respondieron"])) for k, v in filas], "Qué elegirían en el formulario", maximo=emb["respondieron"], etiqueta=150, ancho=ancho)
-
-
-def g_motivos(d, ancho=560):
-    pq = d["panel"].get("por_que_no") or []
-    filas = [(str(x[0]).capitalize(), x[1]) for x in pq]
-    if not filas:
-        return ""
-    return barras([(a, b, "%s: %d de %d" % (a, b, d["meta"]["n"])) for a, b in filas], "Por qué no pagarían hoy", maximo=d["meta"]["n"], etiqueta=150, ancho=ancho)
-
-
-def g_objeciones(d, ancho=560):
-    ob = sorted(d["objeciones"], key=lambda o: -int(o.get("veces", 1)))
-    if not ob:
-        return ""
-    filas = []
-    for o in ob:
-        real = o.get("fuente") not in ("suposicion", "suposición")
-        filas.append((_corta(o["texto"], int(ancho / 6.4)), int(o.get("veces", 1)),
-                      "%s · %s · visto %d veces" % (o["texto"], "de reseñas reales" if real else "suposición", int(o.get("veces", 1))),
-                      "s1" if real else "hueca"))
-    return (barras_apiladas(filas, "De qué se queja la gente en lo que ya existe", ancho=ancho)
-            + '<div class="ley"><span><i class="s1"></i>Sale de reseñas reales</span><span><i class="hueca"></i>Suposición de la campaña</span></div>')
-
-
-def g_cuentas(d, ancho=560):
-    ec, m = d["economia"], d["meta"]
-    if not ec or not ec.get("objetivo_registros"):
-        return ""
-    filas = [("Lo que promete la campaña", ec["objetivo_registros"], "", "hueca")]
-    for r in ec["escenarios"][1:]:
-        filas.append(("Con %s %s por registro" % (_n(r["cpl"], 2), m["moneda"]), r["registros"]))
-    filas = [(a, b, "%s: %s registros con %s %s de anuncios" % (a, _n(b), _n(ec["anuncios"]), m["moneda"]), (c[0] if c else None)) for a, b, *c in
-             [(f[0], f[1]) + ((f[3],) if len(f) > 3 else ()) for f in filas]]
-    return barras(filas, "Registros que salen del presupuesto", unidad="registros", etiqueta=200, ancho=ancho,
-                  nota="%s %s en anuncios. El coste por registro es un supuesto: no sale del panel." % (_n(ec["anuncios"]), m["moneda"]))
-
-
-def g_precio(d, ancho=560):
-    pr, emb = d["precio"], d["embudo"]
-    if not pr:
-        return ""
-    puntos = (emb or {}).get("precio_max", {}).get("valores") or []
-    return rango_precio(pr, puntos, d["meta"]["moneda"], "Rango de precio aceptable", ancho)
-
-
-def prompt_correccion(d):
-    """El prompt que el dueño del proyecto pega en su IA para corregir lo encontrado."""
-    h, m = d.get("hallazgos") or {}, d["meta"]
-    cambios = h.get("cambios") or []
-    if not cambios:
-        return ""
-    decisiones = [c for c in cambios if c.get("pregunta")]
-    L = ["Vas a corregir una campaña a partir de una evaluación hecha con un panel de %d compradores simulados y con reseñas reales de productos parecidos." % m["n"],
-         "Proyecto: %s." % (h.get("titulo") or m["negocio"])]
-    if h.get("para_quien"):
-        L.append("Público: %s." % h["para_quien"])
-    L += ["", "Trabaja sobre la campaña que ya tienes en esta conversación (anuncio, página de registro y mensajes de seguimiento). Si no la tienes, pídemela antes de empezar y no escribas nada todavía.", ""]
-    if decisiones:
-        L += ["PRIMERO, PREGÚNTAME ESTO. Son decisiones mías, no tuyas. No inventes ninguna respuesta; si no te contesto a una, deja ese cambio sin hacer y dímelo al final.", ""]
-        L += ["%d. %s" % (i, c["pregunta"]) for i, c in enumerate(decisiones, 1)]
-        L.append("")
-    L += ["DESPUÉS, APLICA ESTOS CAMBIOS, por este orden. Cada uno lleva el motivo y lo que se ha contado.", ""]
-    for i, c in enumerate(cambios, 1):
-        L.append("%d. %s" % (i, c["titulo"]))
-        L.append("   Por qué: %s" % c.get("por_que", ""))
-        if c.get("evidencia"):
-            L.append("   Lo que se ha visto: %s (%s)" % (c["evidencia"], TIPOS.get(c.get("tipo", "simulado"), ("",))[0].lower()))
-        if c.get("instruccion"):
-            L.append("   Qué hacer: %s" % c["instruccion"])
-        L.append("")
-    extra = [a for a in (h.get("avisos") or []) if a.get("instruccion")]
-    if extra:
-        L += ["ADEMÁS, CORRIGE ESTO:", ""] + ["- %s" % a["instruccion"] for a in extra] + [""]
-    L += ["REGLAS",
-          "- No inventes precios, plazos, funciones, cifras, clientes ni testimonios. Lo que no esté en la campaña o no te haya dicho yo, no existe.",
-          "- No prometas nada que el producto no haga hoy. Si un cambio lo exige, pregúntame.",
-          "- No toques lo que nadie ha criticado: el tono, la marca y lo que ya funciona se quedan como están.",
-          "- Frases cortas y palabras llanas, como le hablarías a un cliente en persona.",
-          "",
-          "ENTRÉGAME TRES COSAS",
-          "1. La campaña corregida en este formato, para poder evaluarla otra vez con los mismos compradores:",
-          '   {"anuncio": "...", "pagina": "...", "seguimiento": "...", "oferta_final": "...", "precio": número o null, "moneda": "%s", "periodo": "%s"}' % (m["moneda"], m["periodo"]),
-          "2. Una lista de lo que has cambiado y a qué punto de arriba responde cada cambio.",
-          "3. Lo que no has podido cambiar porque faltaba una decisión mía."]
-    return "\n".join(L)
-
-
-def g_comparacion(d, ancho=560):
-    c = d.get("comparacion")
-    if not c:
-        return ""
-    filas = []
-    for p in c["pasos"]:
-        filas.append({"nombre": p["nombre"], "reparto": p["reparto_antes"]})
-        filas.append({"nombre": "↳ después", "reparto": p["reparto_despues"]})
-    return likert(filas, c["n"], "El embudo antes y después de los cambios", ancho, 170 if ancho >= 520 else 132) + leyenda_likert() + '<p class="evi" style="margin:6px 0 0">En cada paso, la barra de arriba es la campaña original y la de abajo, la corregida.</p>'
-
-
-def tabla_comparacion(d):
-    c = d.get("comparacion")
-    if not c:
-        return ""
-    f = "".join('<tr><td>%s</td><td class="n">%s → %s</td><td class="n">%d → %d</td><td class="n">%d</td><td>%s</td></tr>' % (
-        e(p["nombre"]), _n(p["media_antes"], 1), _n(p["media_despues"], 1), p["amplio_antes"], p["amplio_despues"], p["suben"],
-        "Se nota" if p["se_nota"] else "Puede ser azar") for p in c["pasos"])
-    ta, tb = c["temperatura_antes"], c["temperatura_despues"]
-    return ('<div class="gw"><table class="comp"><thead><tr><th>Paso</th><th>Nota media (1 a 5)</th><th>Sí o probablemente sí</th><th>Suben de nota</th><th>¿Es de fiar?</th></tr></thead><tbody>%s</tbody></table></div>'
-            '<p class="evi">Leads calientes: %d → %d · templados: %d → %d · fríos: %d → %d. Son los mismos %d compradores con las dos versiones de la campaña. «Se nota» cuando suben tantos más de los que bajan que el azar lo explicaría menos de 1 vez de cada 20. Que la nota suba no significa que digan que sí: eso es la columna del medio.</p>'
-            % (f, ta["caliente"], tb["caliente"], ta["templado"], tb["templado"], ta["frio"], tb["frio"], c["n"]))
-
-
-def bloque_prompt(d, boton=True):
-    if not d.get("prompt"):
-        return ""
-    b = '<button class="btn" id="copiar" type="button">Copiar el prompt</button><span class="evi" id="copiado" role="status"></span>' if boton else ""
-    return '<div class="prompt">%s<pre id="prompt">%s</pre></div>' % (b, e(d["prompt"]))
-
-
-def _corta(s, n):
-    s = str(s)
-    return s if len(s) <= n else s[: n - 1].rstrip() + "…"
-
-
-def lista_cambios(d, numerada=True):
+def lista_cambios(d):
     cs = (d["hallazgos"] or {}).get("cambios") or []
-    return '<ol class="cambios">' + "".join(
-        '<li><div class="cab"><b>%s</b>%s</div><p>%s</p><p class="evi">%s</p></li>' % (e(c["titulo"]), chip(c.get("tipo", "simulado")), e(c.get("por_que", "")), e(c.get("evidencia", "")))
-        for c in cs) + "</ol>"
+    out = []
+    for c in cs:
+        out.append('<li><div class="cab"><b>%s</b><span class="chips">%s%s</span></div><p>%s</p><p class="evi"><b>Lo que se ha visto.</b> %s</p>%s</li>'
+                   % (e(c["titulo"]), chip_solidez(c.get("solidez", "probable")), chip(c.get("tipo", "simulado")), e(c.get("por_que", "")),
+                      e(c.get("evidencia", "")), ('<p class="gana"><b>Qué se gana.</b> %s</p>' % e(c["gana"])) if c.get("gana") else ""))
+    return '<ol class="cambios">' + "".join(out) + "</ol>"
 
 
 def lista_avisos(d):
@@ -481,20 +515,45 @@ def lista_avisos(d):
         if a.get("fuente"):
             fuente = ' <a href="%s" target="_blank" rel="noopener">Fuente</a>' % e(a["fuente"])
         elif a.get("fuente_texto"):
-            fuente = " <span class='evi'>%s</span>" % e(a["fuente_texto"])
+            fuente = " <span class='evi'>(%s)</span>" % e(a["fuente_texto"])
         out.append('<li><div class="cab"><b>%s</b>%s</div><p>%s%s</p></li>' % (e(a["titulo"]), chip(a.get("tipo", "supuesto")), e(a["detalle"]), fuente))
     return '<ul class="avisos">' + "".join(out) + "</ul>"
 
 
-def citas_frenos(d, por_paso=2):
-    emb = d["embudo"]
-    if not emb:
+def lista_descartados(d):
+    ds = (d["hallazgos"] or {}).get("descartados") or []
+    if not ds:
         return ""
-    out = []
-    for k, items in emb["frenos"].items():
-        out.append('<div class="freno"><h4>%s <span>%d</span></h4>%s</div>' % (
-            e(NOMBRE_FRENO[k]), len(items), "".join('<blockquote>%s<cite>%s</cite></blockquote>' % (e(i["texto"]), e(i["id"])) for i in items[:por_paso])))
-    return '<div class="frenos">' + "".join(out) + "</div>"
+    return '<ul class="descartes">' + "".join('<li><b>%s.</b> %s</li>' % (e(x["tema"]), e(x["por_que"])) for x in ds) + "</ul>"
+
+
+def bloque_paso(p, n, citas_max=2):
+    mot = ", ".join("%s (%d)" % (MOTIVO.get(m, m), c) for m, c in p["motivos"][:3]) or "nadie se baja aquí"
+    citas = "".join('<blockquote>%s<cite>%s · %s</cite></blockquote>' % (e(c["texto"]), e(c["nombre"]), e(MOTIVO.get(c["motivo"], ""))) for c in p["citas"][:citas_max])
+    sup = ' <span class="sol sol-por-probar">Paso escrito por nosotros</span>' if p["supuesto"] else ""
+    return ('<div class="paso"><div class="cab"><h4>%s%s</h4><span class="luz-txt t-%s">%s %s</span></div>'
+            '<p class="evi">%d de %d dicen sí o probablemente sí. Los que no, por qué: %s.</p>%s</div>'
+            % (e(p["nombre"]), sup, p["color"], ICONO[p["color"]], ("%s/100" % _n(p["indice"])) if p["indice"] is not None else "", p["si"], n, e(mot), citas))
+
+
+def tabla_escenarios(d):
+    esc, m = d["escenarios"], d["meta"]
+    if not esc:
+        return ""
+    filas = [("Coste por mil impresiones", "cpm", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
+             ("Clics por cada 100 impresiones", "ctr", lambda v: "%s %%" % _n(v, 1)),
+             ("Se apuntan al llegar a la página", "conversion", lambda v: "%s %%" % _n(v, 1))]
+    res = [("Clics", "clics", lambda v: _n(v)), ("Registros", "registros", lambda v: _n(v)),
+           ("Coste por registro", "cpl", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
+           ("Clientes al final del embudo", "clientes", lambda v: _n(v, 1)),
+           ("Coste de anuncios por cliente", "cac", lambda v: "%s %s" % (_n(v), m["moneda"])),
+           ("Lo que deja un cliente en su vida (LTV)", "ltv", lambda v: "%s %s" % (_n(v), m["moneda"])),
+           ("LTV ÷ coste por cliente", "ltv_cac", lambda v: _n(v, 1))]
+    cab = "".join("<th>%s</th>" % e(s["nombre"]) for s in esc)
+    cuerpo = "".join("<tr><td>%s</td>%s</tr>" % (e(a), "".join('<td class="n">%s</td>' % f(s["p"][k]) for s in esc)) for a, k, f in filas)
+    cuerpo += '<tr class="sep"><td colspan="%d"></td></tr>' % (len(esc) + 1)
+    cuerpo += "".join("<tr><td>%s</td>%s</tr>" % (e(a), "".join('<td class="n">%s</td>' % (f(s["r"][k]) if s["r"][k] is not None else "—") for s in esc)) for a, k, f in res)
+    return '<div class="gw"><table class="esc"><thead><tr><th></th>%s</tr></thead><tbody>%s</tbody></table></div>' % (cab, cuerpo)
 
 
 def bloque_test(d):
@@ -505,103 +564,192 @@ def bloque_test(d):
             % (e(t.get("nombre", "")), e(t.get("como", "")), e(t.get("numero", "")), e(t.get("despues", ""))))
 
 
+def fuentes_medias(d):
+    out = []
+    for p in d["medias"]["parametros"]:
+        fs = " · ".join('<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(f["u"]), e(f["t"])) for f in p["fuentes"]) or "sin fuente: supuesto"
+        out.append("<li><b>%s</b> %s. %s. %s</li>" % (e(p["nombre"]), chip(p["tipo"]), e(p["rango_publicado"]), fs))
+    return '<ul class="metodo fuentes">' + "".join(out) + "</ul>"
+
+
+# ── el prompt ───────────────────────────────────────────────────────────────────
+def prompt_correccion(d):
+    """El texto que el dueño del proyecto pega en su IA para corregir lo encontrado."""
+    h, m = d.get("hallazgos") or {}, d["meta"]
+    cambios = h.get("cambios") or []
+    if not cambios:
+        return ""
+    firma = (h.get("firma") or {}).get("nombre") or "quien te preparó el informe"
+    decisiones = [c for c in cambios if c.get("pregunta")]
+    L = ["Hola. Te paso la evaluación de mi campaña. La han probado %d compradores simulados y la han comparado con una oferta buena y una mala de control. Quiero que me ayudes a corregirla." % m["n"],
+         "", "Proyecto: %s." % (h.get("titulo") or "")]
+    if h.get("para_quien"):
+        L.append("Público: %s." % h["para_quien"])
+    L += ["", "Trabaja sobre los textos de la campaña que ya tienes en esta conversación (anuncio, página de la lista de espera, mensajes de seguimiento y mensaje del lanzamiento). Si no los tienes, pídemelos antes de empezar y no escribas nada todavía.", ""]
+    if decisiones:
+        L += ["PASO 1. ANTES DE ESCRIBIR NADA, HAZME ESTAS PREGUNTAS", "Son decisiones mías. No inventes las respuestas. Si no te contesto alguna, deja ese cambio sin hacer y avísame al final.", ""]
+        L += ["%d. %s" % (i, c["pregunta"]) for i, c in enumerate(decisiones, 1)]
+        L.append("")
+    L += ["PASO 2. CUANDO TE CONTESTE, HAZ ESTOS CAMBIOS, POR ESTE ORDEN", ""]
+    for i, c in enumerate(cambios, 1):
+        L.append("%d. %s" % (i, c["titulo"]))
+        L.append("   Por qué: %s" % c.get("por_que", ""))
+        if c.get("instruccion"):
+            L.append("   Qué hacer: %s" % c["instruccion"])
+        L.append("")
+    extra = [a for a in (h.get("avisos") or []) if a.get("instruccion")]
+    if extra:
+        L += ["ADEMÁS, CORRIGE ESTO", ""] + ["- %s" % a["instruccion"] for a in extra] + [""]
+    L += ["REGLAS",
+          "- No inventes precios, plazos, funciones, cifras, clientes ni opiniones de clientes. Lo que no esté en la campaña o no te haya dicho yo, no existe.",
+          "- No prometas nada que el producto no haga hoy. Si un cambio lo necesita, pregúntame.",
+          "- No toques lo que nadie ha criticado: la marca, el tono y lo que ya funciona se quedan como están.",
+          "- Frases cortas y palabras de todos los días, como se lo dirías a un cliente en persona.",
+          "",
+          "PASO 3. DEVUÉLVEMELO ASÍ, CON ESTOS TÍTULOS",
+          "ANUNCIO: el texto completo, y qué se ve en la imagen o el vídeo.",
+          "PÁGINA DE LA LISTA DE ESPERA: el texto completo, de arriba abajo.",
+          "SEGUIMIENTO: cada mensaje después de apuntarse, en orden, diciendo cuándo se envía y por dónde (email o WhatsApp).",
+          "MENSAJE DEL LANZAMIENTO: el texto completo.",
+          "PRECIO: la cifra y cada cuánto se paga, o «sin precio» si todavía no lo he decidido.",
+          "LO QUE HAS CAMBIADO: una lista corta, diciendo a qué cambio de arriba responde cada cosa.",
+          "LO QUE NO HAS PODIDO CAMBIAR: lo que dependía de una decisión mía que no te he dado.",
+          "",
+          "Cuando lo tenga, se lo devolveré a %s para pasarlo otra vez por los mismos compradores y ver si ha mejorado." % firma]
+    return "\n".join(L)
+
+
+def bloque_prompt(d, boton=True):
+    if not d.get("prompt"):
+        return ""
+    b = '<button class="btn" id="copiar" type="button">Copiar el prompt</button><span class="evi" id="copiado" role="status"></span>' if boton else ""
+    return '<div class="prompt">%s<pre id="prompt">%s</pre></div>' % (b, e(d["prompt"]))
+
+
+# ── estilos ─────────────────────────────────────────────────────────────────────
 CSS = r"""
-:root{color-scheme:light;--fondo:#f6f5f1;--sup:#ffffff;--tinta:#16181d;--tinta2:#5d6168;--linea:#e3e1da;--acento:#1b64be;
---s1:#257de0;--l1:#dc3c3d;--l2:#e98383;--l3:#d2d2d2;--l4:#84b9f3;--l5:#1b64be;--banda:#cce3fd;
---bien:#0aac23;--aviso:#fbb315;--mal:#dc3c3d;--bien-t:#006c10;--mal-t:#a51f20;--aviso-t:#7a5200}
-:root[data-theme="dark"]{color-scheme:dark;--fondo:#121316;--sup:#1b1d21;--tinta:#efefef;--tinta2:#a3a6ad;--linea:#2e3137;--acento:#6aabf1;
---s1:#338ced;--l1:#eb6263;--l2:#a84a4b;--l3:#4a4d54;--l4:#2a62a8;--l5:#6aabf1;--banda:#1d3a5f;
---bien-t:#4fd266;--mal-t:#f08c8d;--aviso-t:#fbb315}
+:root{color-scheme:light;--fondo:#f5f4f0;--sup:#fff;--tinta:#15171c;--tinta2:#5b5f67;--linea:#e2e0d8;--acento:#1b64be;
+--c1:#dc3c3d;--c3:#d4d4d4;--c4:#84b9f3;--c5:#1b64be;--s1:#257de0;--s2:#7c5bd6;--s0:#b9bcc3;--pista:#efeee9;
+--verde:#0a9a21;--ambar:#e8a20c;--rojo:#d63637;--gris:#9aa0a8;--verde-t:#006c10;--ambar-t:#7a5200;--rojo-t:#a51f20;
+--neg:#dc3c3d;--pos:#1b64be;--cam:#15171c;--rep:#8d929b;--z-rojo:#f6d2d2;--z-ambar:#fbe8bd;--z-verde:#cfeed5}
+:root[data-theme="dark"]{color-scheme:dark;--fondo:#111215;--sup:#1a1c20;--tinta:#efefef;--tinta2:#a4a7ae;--linea:#2e3137;--acento:#6aabf1;
+--c1:#eb6263;--c3:#4a4d54;--c4:#2a62a8;--c5:#6aabf1;--s1:#338ced;--s2:#9b80ea;--s0:#4a4d54;--pista:#24262b;
+--verde-t:#4fd266;--ambar-t:#fbc04a;--rojo-t:#f08c8d;--neg:#eb6263;--pos:#6aabf1;--cam:#efefef;--rep:#7d828b;
+--z-rojo:#4a2324;--z-ambar:#4a3a14;--z-verde:#1d3d24}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 h1,h2,h3,h4{margin:0;line-height:1.2;letter-spacing:-.01em}
-h1{font-size:30px;font-weight:700}h2{font-size:20px;font-weight:650}h3{font-size:16px;font-weight:650}h4{font-size:14px}
+h1{font-size:30px;font-weight:750}h2{font-size:20px;font-weight:700}h3{font-size:16px;font-weight:650}h4{font-size:14.5px;font-weight:650}
 p{margin:.5em 0}a{color:var(--acento)}
-.num,.t-val,.t-dentro,td.n{font-variant-numeric:tabular-nums}
-.ceja{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:var(--tinta2);font-weight:600}
+.num,.t-val,.t-dentro,td.n,.tile-num{font-variant-numeric:tabular-nums}
+.ceja{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--tinta2);font-weight:650}
 .tarjeta{background:var(--sup);border:1px solid var(--linea);border-radius:14px;padding:20px}
 .tarjeta>h3{margin-bottom:4px}.tarjeta>.sub{color:var(--tinta2);font-size:13.5px;margin:0 0 14px}
-.semaforo{display:flex;gap:16px;align-items:center;border-radius:14px;padding:18px 20px;border:1px solid var(--linea);background:var(--sup)}
-.sem-ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:22px;color:#fff;flex:none}
-.sem-rojo .sem-ico{background:var(--mal)}.sem-ambar .sem-ico{background:var(--aviso);color:#3a2a00}.sem-verde .sem-ico{background:var(--bien)}
-.sem-t{font-size:24px;font-weight:700;letter-spacing:-.015em}.sem-e{color:var(--tinta2)}
-.senales{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.senales li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--linea);border-radius:10px;background:var(--sup)}
-.senales b{display:block}.senales span{color:var(--tinta2);font-size:13.5px}
-.sen-ico{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;margin-top:1px}
-.sen-bien .sen-ico{background:var(--bien)}.sen-falla .sen-ico{background:var(--mal)}
-.senales em{font-style:normal;font-size:12px;font-weight:650;white-space:nowrap;margin-top:3px}
-.sen-bien em{color:var(--bien-t)}.sen-falla em{color:var(--mal-t)}
-.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.cifra{background:var(--sup);border:1px solid var(--linea);border-radius:14px;padding:16px}
-.cifra .num{font-size:24px;white-space:nowrap;font-weight:700;letter-spacing:-.02em;line-height:1.1}
-.cifra .que{color:var(--tinta2);font-size:13.5px;margin:6px 0 10px}
-.chip{display:inline-block;font-size:11px;font-weight:650;letter-spacing:.03em;padding:2px 8px;border-radius:99px;border:1px solid var(--linea);color:var(--tinta2);white-space:nowrap}
-.chip-dato{color:var(--bien-t);border-color:currentColor}.chip-calculo{color:var(--acento);border-color:currentColor}
-.chip-sin-verificar{color:var(--mal-t);border-color:currentColor}.chip-supuesto{color:var(--aviso-t);border-color:currentColor}
+.semaforo{display:flex;gap:16px;align-items:center;border-radius:14px;padding:16px 20px;border:1px solid var(--linea);background:var(--sup)}
+.sem-ico{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-size:21px;color:#fff;flex:none}
+.sem-rojo .sem-ico{background:var(--rojo)}.sem-ambar .sem-ico{background:var(--ambar);color:#3a2a00}.sem-verde .sem-ico{background:var(--verde)}.sem-gris .sem-ico{background:var(--gris)}
+.sem-t{font-size:24px;font-weight:750;letter-spacing:-.015em}.sem-e{color:var(--tinta2)}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--sup);border:1px solid var(--linea);border-top:5px solid var(--gris);border-radius:12px;padding:12px 13px;display:flex;flex-direction:column;gap:4px}
+.tile.t-verde{border-top-color:var(--verde)}.tile.t-ambar{border-top-color:var(--ambar)}.tile.t-rojo{border-top-color:var(--rojo)}
+.tile-cab{display:flex;gap:7px;align-items:center;font-size:13.5px}
+.luz{font-size:12px}.t-verde .luz{color:var(--verde)}.t-ambar .luz{color:var(--ambar)}.t-rojo .luz{color:var(--rojo)}
+.tile-num{font-size:25px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+.tile-det{color:var(--tinta2);font-size:12.5px;line-height:1.4;flex:1}
+.tile .sol{align-self:flex-start}
+.luz-txt{font-weight:700;font-size:13px;white-space:nowrap}.luz-txt.t-verde{color:var(--verde-t)}.luz-txt.t-ambar{color:var(--ambar-t)}.luz-txt.t-rojo{color:var(--rojo-t)}
+.cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.cifra{background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:14px}
+.cifra .num{font-size:23px;white-space:nowrap;font-weight:750;letter-spacing:-.02em;line-height:1.1}
+.cifra .que{color:var(--tinta2);font-size:13px;margin:6px 0 8px}
+.chip,.sol{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:2px 8px;border-radius:99px;border:1px solid var(--linea);color:var(--tinta2);white-space:nowrap}
+.chip-dato{color:var(--verde-t);border-color:currentColor}.chip-calculo{color:var(--acento);border-color:currentColor}
+.chip-sin-verificar{color:var(--rojo-t);border-color:currentColor}.chip-supuesto{color:var(--ambar-t);border-color:currentColor}
+.sol{border:0;color:#fff}.sol-firme{background:var(--verde-t)}.sol-probable{background:var(--acento)}.sol-por-probar{background:var(--ambar);color:#2e2100}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
 .gw{overflow-x:auto;overflow-y:hidden}svg.g{width:100%;height:auto;display:block}
 .t-eje{font-size:13px;fill:var(--tinta)}.t-val{font-size:13px;font-weight:650;fill:var(--tinta)}.t-nota{font-size:11.5px;fill:var(--tinta2)}
-.t-dentro{font-size:12.5px;font-weight:700}
-.base,.eje{stroke:var(--linea);stroke-width:1}
-.s1{fill:var(--s1)}.hueca{fill:transparent;stroke:var(--s1);stroke-width:1.5;stroke-dasharray:4 3}
-.l1{fill:var(--l1)}.l2{fill:var(--l2)}.l3{fill:var(--l3)}.l4{fill:var(--l4)}.l5{fill:var(--l5)}
-.l1t,.l5t{fill:#fff}.l2t,.l3t,.l4t{fill:#16181d}
-:root[data-theme="dark"] .l2t,:root[data-theme="dark"] .l3t,:root[data-theme="dark"] .l4t{fill:#fff}:root[data-theme="dark"] .l5t{fill:#10151c}
-.banda{fill:var(--banda)}.marca{stroke:var(--tinta);stroke-width:2}.punto{fill:var(--s1);stroke:var(--sup);stroke-width:2}
-[data-tip]{cursor:default}
+.t-dentro{font-size:12.5px;font-weight:700}.t-grande{font-size:22px;font-weight:800;fill:var(--tinta)}
+.eje{stroke:var(--linea);stroke-width:1}.rango{stroke:var(--tinta2);stroke-width:2;opacity:.35}.objetivo{stroke:var(--tinta);stroke-width:2;stroke-dasharray:5 4}
+.c1{fill:var(--c1)}.c3{fill:var(--c3)}.c4{fill:var(--c4)}.c5{fill:var(--c5)}.c1t,.c5t{fill:#fff}.c3t,.c4t{fill:#15171c}
+:root[data-theme="dark"] .c3t,:root[data-theme="dark"] .c4t{fill:#fff}:root[data-theme="dark"] .c5t{fill:#10151c}
+.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s0{fill:var(--s0)}.pista{fill:var(--pista)}.hueca{fill:transparent;stroke:var(--tinta2);stroke-width:1.5;stroke-dasharray:4 3}
+.d-neg{fill:var(--neg);stroke:var(--sup);stroke-width:2}.d-pos{fill:var(--pos);stroke:var(--sup);stroke-width:2}.d-cam{fill:var(--cam);stroke:var(--sup);stroke-width:2}
+.d-rep{fill:none;stroke:var(--rep);stroke-width:2;stroke-dasharray:3 2}
+.z-rojo{fill:var(--z-rojo)}.z-ambar{fill:var(--z-ambar)}.z-verde{fill:var(--z-verde)}.marca{fill:var(--tinta)}.marca-rep{stroke:var(--rep);stroke-width:3;stroke-dasharray:3 2}
 .ley{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12.5px;color:var(--tinta2)}
 .ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
-.ley i.l1{background:var(--l1)}.ley i.l2{background:var(--l2)}.ley i.l3{background:var(--l3)}.ley i.l4{background:var(--l4)}.ley i.l5{background:var(--l5)}
-.ley i.s1{background:var(--s1)}.ley i.hueca{border:1.5px dashed var(--s1)}
-.cambios{margin:0;padding:0;list-style:none;counter-reset:c;display:grid;gap:12px}
-.cambios li{counter-increment:c;position:relative;padding:14px 16px 14px 56px;background:var(--sup);border:1px solid var(--linea);border-radius:12px}
-.cambios li::before{content:counter(c);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--tinta);color:var(--sup);display:grid;place-items:center;font-weight:700;font-size:14px}
+.ley i.c1{background:var(--c1)}.ley i.c3{background:var(--c3)}.ley i.c4{background:var(--c4)}.ley i.c5{background:var(--c5)}
+.ley i.s1{background:var(--s1)}.ley i.s2{background:var(--s2)}.ley i.s0{background:var(--s0)}
+.ley i.d-neg,.ley i.d-pos,.ley i.d-cam,.ley i.d-rep{border-radius:50%}.ley i.d-neg{background:var(--neg)}.ley i.d-pos{background:var(--pos)}.ley i.d-cam{background:var(--cam)}.ley i.d-rep{border:2px dashed var(--rep)}
+.cambios{margin:0;padding:0;list-style:none;counter-reset:c;display:grid;gap:10px}
+.cambios li{counter-increment:c;position:relative;padding:14px 16px 12px 56px;background:var(--sup);border:1px solid var(--linea);border-radius:12px}
+.cambios li::before{content:counter(c);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;background:var(--tinta);color:var(--sup);display:grid;place-items:center;font-weight:750;font-size:14px}
 .cab{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.evi{color:var(--tinta2);font-size:13px}
-.avisos{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.evi{color:var(--tinta2);font-size:13px}.gana{font-size:13.5px}
+.avisos,.descartes{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 .avisos li{padding:12px 14px;border-left:3px solid var(--linea);background:var(--sup);border-radius:0 10px 10px 0}
-.frenos{display:grid;gap:14px}.freno h4 span{color:var(--tinta2);font-weight:500;margin-left:4px}
-blockquote{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--l2);background:var(--fondo);border-radius:0 8px 8px 0;font-size:13.5px}
+.descartes li{font-size:13.5px;color:var(--tinta2);padding:8px 12px;border:1px dashed var(--linea);border-radius:10px}
+.descartes b{color:var(--tinta)}
+.paso{padding:12px 0;border-bottom:1px solid var(--linea)}.paso:last-child{border-bottom:0}
+blockquote{margin:7px 0 0;padding:7px 12px;border-left:3px solid var(--c1);background:var(--fondo);border-radius:0 8px 8px 0;font-size:13.5px}
 cite{display:block;font-style:normal;color:var(--tinta2);font-size:12px;margin-top:2px}
-.test{background:var(--sup);border:1px solid var(--linea);border-radius:14px;padding:18px}
-.test .decide{padding:10px 12px;border-radius:10px;background:var(--banda);color:#10294a}
-:root[data-theme="dark"] .test .decide{color:#e6f0fd}
+.test{background:var(--sup);border:1px solid var(--linea);border-radius:14px;padding:16px 18px}
+.test .decide{padding:10px 12px;border-radius:10px;background:var(--z-verde)}
 .pie{color:var(--tinta2);font-size:12.5px}
-.prompt pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:14px;margin:10px 0 0;max-height:420px;overflow:auto}
-.prompt .btn{margin-right:10px}
-table.comp{border-collapse:collapse;width:100%;min-width:430px;font-size:13px;margin-top:12px}table.comp th{text-align:left;color:var(--tinta2);font-weight:600;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--linea)}
-table.comp td{padding:7px 8px;border-bottom:1px solid var(--linea)}table.comp td.n{text-align:left;font-variant-numeric:tabular-nums}
+.prompt pre{white-space:pre-wrap;word-break:break-word;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:14px;margin:10px 0 0;max-height:440px;overflow:auto}
+table.esc{border-collapse:collapse;width:100%;min-width:520px;font-size:13px}
+table.esc th{text-align:right;color:var(--tinta2);font-weight:650;font-size:12px;padding:6px 8px;border-bottom:1px solid var(--linea);vertical-align:bottom}
+table.esc th:first-child{text-align:left}table.esc td{padding:6px 8px;border-bottom:1px solid var(--linea)}table.esc td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.esc tr.sep td{border:0;padding:3px}
+.metodo{padding-left:1.1em}.metodo li{margin:.35em 0}.fuentes li{font-size:13px}
+.firma{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;color:var(--tinta2);font-size:12.5px}
+.firma b{color:var(--tinta)}
 """
 
 CSS_DASH = r"""
 .marco{max-width:1180px;margin:0 auto;padding:22px 18px 60px}
-header.cab-p{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:18px}
-header.cab-p p{color:var(--tinta2);margin:.3em 0 0;max-width:70ch}
+header.cab-p{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}
+header.cab-p p{color:var(--tinta2);margin:.3em 0 0;max-width:72ch}
 .btn{font:inherit;font-size:13px;padding:7px 12px;border-radius:9px;border:1px solid var(--linea);background:var(--sup);color:var(--tinta);cursor:pointer}
+.btn[aria-pressed="true"]{background:var(--tinta);color:var(--sup);border-color:var(--tinta)}
 .rej{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr));margin-top:14px}.rej>*{min-width:0}
 .c12{grid-column:span 12}.c7{grid-column:span 7}.c5{grid-column:span 5}.c6{grid-column:span 6}.c4{grid-column:span 4}.c8{grid-column:span 8}
-@media(max-width:860px){.c7,.c5,.c6,.c4,.c8{grid-column:span 12}h1{font-size:24px}.tarjeta{padding:16px 14px}.marco{padding:16px 12px 50px}.sem-t{font-size:20px}.senales li{grid-template-columns:28px 1fr}.senales em{grid-column:2}}
-h2.sec{margin:30px 0 4px}p.sec{color:var(--tinta2);margin:0 0 4px;max-width:75ch}
+.pasos2{columns:2 420px;column-gap:28px}.pasos2 .paso{break-inside:avoid}
+h2.sec{margin:34px 0 4px}p.sec{color:var(--tinta2);margin:0 0 10px;max-width:78ch}
+.mesa{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+.fader{padding:10px 0;border-bottom:1px solid var(--linea)}.fader:last-child{border-bottom:0}
+.fader-cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.fader label{font-weight:650;font-size:13.5px}.fader output{font-weight:750;font-variant-numeric:tabular-nums;font-size:15px}
+.fader input[type=range]{width:100%;accent-color:var(--tinta);margin:6px 0 2px}
+.fader .ref{font-size:11.5px;color:var(--tinta2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.fader .ref .chip{font-size:10px;padding:1px 6px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--fondo);border-radius:10px;padding:10px 12px}.kpi .v{font-size:22px;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.kpi .k{font-size:12px;color:var(--tinta2)}
+.veredicto{margin-top:12px;padding:12px 14px;border-radius:10px;font-size:14px}
+.veredicto.bien{background:var(--z-verde)}.veredicto.medio{background:var(--z-ambar)}.veredicto.mal{background:var(--z-rojo)}
 .filtros{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
 select{max-width:100%;font:inherit;font-size:13px;padding:6px 10px;border-radius:9px;border:1px solid var(--linea);background:var(--sup);color:var(--tinta)}
-.tabla{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
-th{text-align:left;color:var(--tinta2);font-weight:600;font-size:12px;padding:8px 10px;border-bottom:1px solid var(--linea);white-space:nowrap}
-td{padding:9px 10px;border-bottom:1px solid var(--linea);vertical-align:top}td.n{text-align:center}
-td .p{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font-weight:700;font-size:12px}
-.p1{background:var(--l1);color:#fff}.p2{background:var(--l2);color:#16181d}.p3{background:var(--l3);color:#16181d}.p4{background:var(--l4);color:#16181d}.p5{background:var(--l5);color:#fff}
-:root[data-theme="dark"] .p2,:root[data-theme="dark"] .p3,:root[data-theme="dark"] .p4{color:#fff}
-td.q{min-width:260px;color:var(--tinta2)}td.q b{color:var(--tinta);font-weight:600}
+.tabla{overflow-x:auto;padding:6px 10px}table.comp{border-collapse:collapse;width:100%;font-size:13px}
+table.comp th{text-align:left;color:var(--tinta2);font-weight:650;font-size:12px;padding:8px 8px;border-bottom:1px solid var(--linea);white-space:nowrap}
+table.comp td{padding:8px 8px;border-bottom:1px solid var(--linea);vertical-align:top}table.comp td.n{text-align:center}
+tr.fila{cursor:pointer}tr.fila:hover td{background:var(--fondo)}tr.det td{background:var(--fondo);font-size:13px}
+tr.det dl{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:4px 0}tr.det dt{font-weight:650}tr.det dd{margin:0;color:var(--tinta2)}
+.p{display:inline-grid;place-items:center;min-width:28px;height:22px;padding:0 4px;border-radius:6px;font-weight:750;font-size:12px}
+.p1{background:var(--c1);color:#fff}.p2{background:#ec9c9c;color:#15171c}.p3{background:var(--c3);color:#15171c}.p4{background:var(--c4);color:#15171c}.p5{background:var(--c5);color:#fff}
+:root[data-theme="dark"] .p2{background:#8f4546;color:#fff}:root[data-theme="dark"] .p3,:root[data-theme="dark"] .p4{color:#fff}
 #tip{position:fixed;pointer-events:none;z-index:9;background:var(--tinta);color:var(--sup);font-size:12.5px;padding:6px 9px;border-radius:8px;max-width:300px;opacity:0;transition:opacity .08s}
+@media(max-width:860px){.c7,.c5,.c6,.c4,.c8{grid-column:span 12}.mesa{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:24px}.tarjeta{padding:16px 14px}.marco{padding:16px 12px 50px}.sem-t{font-size:20px}tr.det dl{grid-template-columns:1fr}}
 """
 
-JS_DASH = r"""
+JS_COMUN = r"""
 (function(){
  var raiz=document.documentElement,tip=document.getElementById('tip');
  try{var g=localStorage.getItem('tema');if(g)raiz.dataset.theme=g}catch(e){}
- document.getElementById('tema').addEventListener('click',function(){
-  var o=raiz.dataset.theme==='dark'||(!raiz.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches);
-  raiz.dataset.theme=o?'light':'dark';try{localStorage.setItem('tema',raiz.dataset.theme)}catch(e){}});
  if(!raiz.dataset.theme&&matchMedia('(prefers-color-scheme: dark)').matches)raiz.dataset.theme='dark';
+ document.getElementById('tema').addEventListener('click',function(){
+  raiz.dataset.theme=raiz.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('tema',raiz.dataset.theme)}catch(e){}});
  document.addEventListener('pointermove',function(ev){
   var t=ev.target.closest&&ev.target.closest('[data-tip]');
   if(!t||!t.dataset.tip){tip.style.opacity=0;return}
@@ -609,113 +757,90 @@ JS_DASH = r"""
   var x=Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8),y=ev.clientY+16;
   if(y+tip.offsetHeight>innerHeight-8)y=ev.clientY-tip.offsetHeight-10;
   tip.style.left=x+'px';tip.style.top=y+'px'});
- var D=JSON.parse(document.getElementById('datos').textContent),C=(D.embudo||{}).compradores||[];
- var fs=document.getElementById('f-seg'),ff=document.getElementById('f-fre'),tb=document.getElementById('cuerpo'),cu=document.getElementById('cuantos');
- var NF=%s;
- function op(sel,vals,et){vals.forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=et?et[v]||v:v;sel.appendChild(o)})}
- if(tb){op(fs,Array.from(new Set(C.map(function(c){return c.segmento}))));
- op(ff,Array.from(new Set(C.map(function(c){return c.freno_paso}))),NF)}
- function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
- function pinta(){if(!tb)return;
-  var s=fs.value,f=ff.value,L=C.filter(function(c){return(!s||c.segmento===s)&&(!f||c.freno_paso===f)});
-  cu.textContent=L.length+' de '+C.length+' compradores';
-  tb.innerHTML=L.map(function(c){
-   var ps=['clic','registro','contacto','llamada','pago'].map(function(k){return '<td class="n"><span class="p p'+c[k]+'">'+c[k]+'</span></td>'}).join('');
-   return '<tr><td><b>'+esc(c.nombre)+'</b>, '+c.edad+'<br><span class="evi">'+esc(c.segmento)+'</span></td>'+ps+
-    '<td>'+esc(NF[c.freno_paso]||c.freno_paso)+'</td><td class="q"><b>Por qué se baja.</b> '+esc(c.freno)+(c.que_me_haria_seguir?'<br><b>Qué le haría seguir.</b> '+esc(c.que_me_haria_seguir):'')+'</td></tr>'}).join('')}
- if(tb){fs.addEventListener('change',pinta);ff.addEventListener('change',pinta);pinta()}
  var bc=document.getElementById('copiar');
  if(bc)bc.addEventListener('click',function(){
   var t=document.getElementById('prompt'),m=document.getElementById('copiado');
-  function sel(){var r=document.createRange();r.selectNodeContents(t);var s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Seleccionado: cópialo con el menú del teléfono o con Ctrl+C.'}
+  function sel(){var r=document.createRange();r.selectNodeContents(t);var s=getSelection();s.removeAllRanges();s.addRange(r);m.textContent='Seleccionado: cópialo con Ctrl+C o con el menú del teléfono.'}
   try{navigator.clipboard.writeText(t.textContent).then(function(){m.textContent='Copiado.'},sel)}catch(e){sel()}});
 })();
 """
 
+JS_FADERS = r"""
+(function(){
+ var D=JSON.parse(document.getElementById('datos').textContent);
+ if(!D.fader)return;
+ var F=D.fader,P=F.parametros,A=F.anuncios,M=F.moneda,val={},cont=document.getElementById('faders');
+ function n(x,d){if(x==null||!isFinite(x))return '—';d=d||0;var s=Math.abs(x).toFixed(d).split('.');s[0]=s[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');return (x<0?'-':'')+s.join(',')}
+ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
+ var NT={dato:'Dato',supuesto:'Supuesto',simulado:'Simulado',calculo:'Cálculo'};
+ function fmt(p,v){var d=p.paso<1?1:0;if(p.unidad==='%')return n(v,d)+' %';return n(v,p.paso<1?2:0)+' '+p.unidad}
+ P.forEach(function(p){
+  val[p.clave]=p.media;
+  var el=document.createElement('div');el.className='fader';
+  el.innerHTML='<div class="fader-cab"><label for="f-'+p.clave+'">'+esc(p.nombre)+'</label><output id="o-'+p.clave+'"></output></div>'+
+   '<input type="range" id="f-'+p.clave+'" min="'+p.min+'" max="'+p.max+'" step="'+p.paso+'" value="'+p.media+'">'+
+   '<div class="ref"><span class="chip chip-'+p.tipo+'">'+(NT[p.tipo]||p.tipo)+'</span><span>Media: '+esc(fmt(p,p.media))+'. '+esc(p.rango_publicado)+'</span></div>';
+  cont.appendChild(el);
+  el.querySelector('input').addEventListener('input',function(ev){val[p.clave]=+ev.target.value;marcar(null);pinta()})});
+ var ia=document.getElementById('f-anuncios'),oa=document.getElementById('o-anuncios');
+ ia.addEventListener('input',function(){A=+ia.value;pinta()});
+ function modelo(p){var imp=p.cpm?A/p.cpm*1000:0,cl=imp*p.ctr/100,reg=cl*p.conversion/100,co=reg*p.contestan/100,de=co*p.demo/100,cli=de*p.cierre/100,
+  ltv=p.churn?p.precio/(p.churn/100):null,cac=cli?A/cli:null;
+  return {impresiones:imp,clics:cl,registros:reg,contestan:co,demos:de,clientes:cli,cpl:reg?A/reg:null,cac:cac,mrr:cli*p.precio,ltv:ltv,ltv_cac:(ltv&&cac)?ltv/cac:null,meses:(cac&&p.precio)?cac/p.precio:null}}
+ function marcar(k){document.querySelectorAll('[data-preset]').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.preset===k?'true':'false')})}
+ document.querySelectorAll('[data-preset]').forEach(function(b){b.addEventListener('click',function(){
+  var pr=F.presets[b.dataset.preset];Object.keys(pr).forEach(function(k){val[k]=pr[k];var i=document.getElementById('f-'+k);if(i)i.value=pr[k]});marcar(b.dataset.preset);pinta()})});
+ function barras(r){
+  var etapas=[['Clics',r.clics],['Registros',r.registros],['Contestan',r.contestan],['Demos',r.demos],['Clientes',r.clientes]];
+  var W=520,et=96,z=W-et-70,mx=Math.max(r.clics,1),h=etapas.length*36+8,o='';
+  etapas.forEach(function(e,i){var y=6+i*36,w=Math.max(z*Math.sqrt(e[1]/mx),e[1]>0?2:0);
+   o+='<text class="t-eje" x="'+(et-10)+'" y="'+(y+17)+'" text-anchor="end">'+e[0]+'</text>'+
+      '<rect class="s1" x="'+et+'" y="'+(y+4)+'" width="'+w.toFixed(1)+'" height="18" rx="4" data-tip="'+e[0]+': '+n(e[1],e[1]<10?1:0)+'"></rect>'+
+      '<text class="t-val" x="'+(et+w+8).toFixed(1)+'" y="'+(y+18)+'">'+n(e[1],e[1]<10?1:0)+'</text>'});
+  if(F.objetivo){var xo=et+z*Math.sqrt(Math.min(F.objetivo/mx,1));o+='<line class="objetivo" x1="'+xo.toFixed(1)+'" y1="38" x2="'+xo.toFixed(1)+'" y2="68"></line><text class="t-nota" x="'+(xo+4).toFixed(1)+'" y="78">objetivo '+n(F.objetivo)+'</text>'}
+  document.getElementById('f-embudo').innerHTML='<svg class="g" viewBox="0 0 '+W+' '+(h+14)+'" role="img" aria-label="Embudo del escenario">'+o+'</svg>'+
+   '<p class="evi">Barras en escala de raíz cuadrada para que se vean las etapas pequeñas; las cifras son las reales.</p>'}
+ function pinta(){
+  oa.textContent=n(A)+' '+M;
+  P.forEach(function(p){document.getElementById('o-'+p.clave).textContent=fmt(p,val[p.clave])});
+  var r=modelo(val),k=document.getElementById('kpis');
+  k.innerHTML=[['Registros',n(r.registros)],['Coste por registro',r.cpl?n(r.cpl,2)+' '+M:'—'],['Clientes',n(r.clientes,1)],['Coste de anuncios por cliente',r.cac?n(r.cac)+' '+M:'—'],
+   ['Ingreso mensual de esos clientes',n(r.mrr)+' '+M],['Lo que deja un cliente (LTV)',r.ltv?n(r.ltv)+' '+M:'—']].map(function(x){return '<div class="kpi"><div class="v">'+x[1]+'</div><div class="k">'+x[0]+'</div></div>'}).join('');
+  barras(r);
+  var v=document.getElementById('veredicto'),q=r.ltv_cac;
+  if(q==null){v.className='veredicto mal';v.textContent='Con estos valores no sale ningún cliente.'}
+  else{v.className='veredicto '+(q>=3?'bien':(q>=1?'medio':'mal'));
+   v.innerHTML='<b>Cada euro en anuncios devuelve '+n(q,1)+' € a lo largo de la vida del cliente.</b> '+(q>=3?'Por encima de 3: un margen sano.':(q>=1?'Entre 1 y 3: se recupera, pero justo.':'Por debajo de 1: cada cliente cuesta más de lo que deja.'))+
+    (r.meses?' Se tarda '+n(r.meses,1)+' meses en recuperar lo que costó traerlo.':'')+' Solo cuenta el gasto en anuncios, no el del equipo.'}}
+ marcar('mercado');pinta();
+})();
+"""
 
-def _tarjeta(clase, titulo, sub, cuerpo):
-    if not cuerpo:
-        return ""
-    return '<section class="tarjeta %s"><h3>%s</h3><p class="sub">%s</p>%s</section>' % (clase, e(titulo), e(sub), cuerpo)
-
-
-def render_dashboard(d):
-    h, m = d["hallazgos"] or {}, d["meta"]
-    emb = d["embudo"]
-    piezas = [
-        _tarjeta("c7", "Qué contestan en cada paso", "Cada paso se pregunta por separado: «si has llegado hasta aquí, ¿sigues?». Toca o pasa el cursor por los tramos.", g_embudo(d, 440)),
-        _tarjeta("c5", "Dónde se bajan", "El primer momento en el que cada comprador dice que lo deja.", g_frenos(d, 420)),
-        _tarjeta("c6", "Temperatura de los leads", "Cómo llegarían al equipo comercial si estuvieran en la lista.", g_temperatura(d, 420)),
-        _tarjeta("c6", "Por dónde prefieren que les hablen", "Compáralo con el canal que piensa usar el equipo.", g_canales(d, 420)),
-        _tarjeta("c7", "Precio", "Rango en el que el precio no es el problema, según las cuatro preguntas de precio del panel.", g_precio(d, 440)),
-        _tarjeta("c5", "Las cuentas de la campaña", "Lo que promete frente a lo que da el presupuesto.", g_cuentas(d, 420)),
-        _tarjeta("c12", "De qué se queja la gente en lo que ya existe", "Quejas de reseñas públicas de productos parecidos, por veces que aparecen.", g_objeciones(d, 440)),
-        _tarjeta("c6", "Por qué no pagarían hoy", "El motivo principal de cada comprador.", g_motivos(d, 420)),
-        _tarjeta("c6", "Qué elegirían en el formulario", "El camino que marcarían, o ninguno.", g_opciones(d, 420)),
-    ]
-    tabla = ""
-    if emb:
-        tabla = ('<h2 class="sec">Los %d compradores, uno por uno</h2><p class="sec">Qué puntuó cada uno en cada paso, del 1 (no) al 5 (sí), y con sus palabras.</p>'
-                 '<div class="filtros"><select id="f-seg" aria-label="Tipo de negocio"><option value="">Todos los tipos de negocio</option></select>'
-                 '<select id="f-fre" aria-label="Dónde se baja"><option value="">Cualquier paso</option></select><span class="evi" id="cuantos" style="align-self:center"></span></div>'
-                 '<div class="tarjeta tabla"><table><thead><tr><th>Comprador</th><th>Anuncio</th><th>Email</th><th>Contesta</th><th>Llamada</th><th>Paga</th><th>Se baja</th><th>Con sus palabras</th></tr></thead><tbody id="cuerpo"></tbody></table></div>'
-                 % emb["respondieron"])
-    datos_js = json.dumps({"embudo": {"compradores": (emb or {}).get("compradores", [])}}, ensure_ascii=False).replace("</", "<\\/")
-    return """<!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>%s · Panel de compradores</title><style>%s%s</style></head><body>
-<div class="marco">
-<header class="cab-p"><div><div class="ceja">Panel de compradores · radiografía</div><h1>%s</h1><p>%s</p></div>
-<button class="btn" id="tema" type="button">Claro / oscuro</button></header>
-%s
-<div class="rej"><div class="c12">%s</div></div>
-<h2 class="sec">Las señales</h2><p class="sec">Seis comprobaciones calculadas con los números del panel. Los listones son reglas prácticas, no leyes, y se pueden cambiar.</p>
-%s
-<h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice de dónde sale: de un dato, de una cuenta o de lo que dijeron compradores simulados.</p>
-%s
-%s
-<h2 class="sec">El embudo, paso a paso</h2><p class="sec">%s</p>
-<div class="rej">%s</div>
-<h2 class="sec">Con sus palabras</h2><p class="sec">Por qué se bajan, agrupado por el paso en el que lo hacen.</p>
-<div class="tarjeta">%s</div>
-%s
-<h2 class="sec">A tener en cuenta</h2>
-%s
-<h2 class="sec">El test con gente real</h2><p class="sec">Lo más barato que confirma o tumba todo lo anterior.</p>
-%s
-%s
-<p class="pie" style="margin-top:28px">%s compradores simulados, ronda %s, %s. Son compradores simulados, no clientes: sirven para ver dónde se rompe una oferta, no para prever ventas. Las citas son investigación y no se usan como testimonios. No es asesoramiento financiero, legal ni fiscal.</p>
-</div><div id="tip" role="tooltip"></div>
-<script type="application/json" id="datos">%s</script><script>%s</script></body></html>""" % (
-        e(h.get("titulo") or m["negocio"]), CSS, CSS_DASH, e(h.get("titulo") or m["negocio"]), e(h.get("en_una_frase") or h.get("subtitulo") or ""),
-        bloque_semaforo(d), cifras(d), bloque_senales(d), lista_cambios(d),
-        (('<h2 class="sec">Antes y después</h2><p class="sec">%s</p><div class="tarjeta">%s%s</div>' % (
-            e((d["hallazgos"] or {}).get("comparacion_texto") or "Los mismos compradores, con la campaña original y con la corregida."),
-            g_comparacion(d, 440), tabla_comparacion(d))) if d.get("comparacion") else ""),
-        e("El primer paso (tocar el anuncio) no se puede medir con un panel pequeño: en frío lo hace del orden de 1 de cada 100 personas. Lo que enseña el panel es qué pasa después."),
-        "".join(piezas), citas_frenos(d, 3), tabla, lista_avisos(d), bloque_test(d),
-        (('<h2 class="sec">El prompt para corregirlo</h2><p class="sec">Se pega en la IA con la que se hizo la campaña. Primero pregunta las decisiones que solo puede tomar el dueño; después corrige y devuelve la campaña lista para evaluarla otra vez.</p>' + bloque_prompt(d)) if d.get("prompt") else ""),
-        m["n"], e(m["ronda"]), e(_fecha(m["hecho"])), datos_js, JS_DASH % json.dumps(NOMBRE_FRENO, ensure_ascii=False))
-
-
-CSS_PDF = r"""
-@page{size:A4;margin:16mm 15mm 17mm}
-body{background:#fff;font-size:10.5pt;line-height:1.5}
-.pag{break-after:page}.pag:last-child{break-after:auto}
-.portada{height:255mm;display:flex;flex-direction:column;justify-content:space-between}
-.portada h1{font-size:34pt;line-height:1.05;margin:10mm 0 5mm;max-width:16ch}
-.portada .sub{font-size:14pt;color:var(--tinta2);max-width:36ch}
-.barra{height:6px;width:64px;background:var(--tinta);border-radius:3px}
-h2{font-size:16pt;margin:0 0 2mm}h2+p.ent{color:var(--tinta2);margin:0 0 5mm;max-width:80ch}
-h3{font-size:11.5pt;margin:6mm 0 2mm}
-.dos{display:grid;grid-template-columns:1fr 1fr;gap:7mm}.dos>div{min-width:0}
-.tarjeta,.cifra,.senales li,.cambios li,.test,.semaforo{break-inside:avoid}
-.cifras{grid-template-columns:repeat(3,1fr);gap:3mm}.cifra{padding:4mm}svg.g{min-width:0!important}.gw{overflow:visible}.cifra .num{font-size:17pt}
-.semaforo{margin:5mm 0}.caja{border:1px solid var(--linea);border-radius:10px;padding:5mm;break-inside:avoid}
-.metodo li{margin:.3em 0}.metodo{padding-left:1.1em}
-.prompt pre{max-height:none;overflow:visible;font-size:8.3pt;line-height:1.42;padding:4mm}
-blockquote{font-size:9pt;margin-top:1.5mm;padding:1.5mm 3mm}.freno h4{font-size:10pt}.frenos{gap:3mm}.pie{font-size:8.5pt}
-.ceja{font-size:8.5pt}
+JS_TABLA = r"""
+(function(){
+ var D=JSON.parse(document.getElementById('datos').textContent),C=D.compradores||[],PS=D.pasos||[];
+ var fs=document.getElementById('f-seg'),fb=document.getElementById('f-baja'),tb=document.getElementById('cuerpo'),cu=document.getElementById('cuantos');
+ if(!tb)return;
+ function esc(s){var d=document.createElement('div');d.textContent=s==null?'':s;return d.innerHTML}
+ var NB={};PS.forEach(function(p){NB[p.clave]=p.nombre});NB['ninguno']='No se baja';
+ function op(sel,vals,et){vals.forEach(function(v){var o=document.createElement('option');o.value=v;o.textContent=et?et[v]||v:v;sel.appendChild(o)})}
+ op(fs,Array.from(new Set(C.map(function(c){return c.segmento}))));
+ op(fb,PS.map(function(p){return p.clave}).concat(['ninguno']).filter(function(k){return C.some(function(c){return (c.se_baja||'ninguno')===k})}),NB);
+ function nota(v){if(v==null)return '<span class="p">—</span>';var r=Math.round(v);return '<span class="p p'+r+'">'+String(v).replace('.',',')+'</span>'}
+ function pinta(){
+  var s=fs.value,b=fb.value,L=C.filter(function(c){return(!s||c.segmento===s)&&(!b||(c.se_baja||'ninguno')===b)});
+  cu.textContent=L.length+' de '+C.length+' compradores · toca una fila para leer lo que dijo';
+  tb.innerHTML=L.map(function(c,i){
+   var ps=PS.map(function(p){return '<td class="n">'+nota(c[p.clave])+'</td>'}).join('');
+   var det='<dl>'+PS.map(function(p){return '<dt>'+esc(p.nombre)+'</dt><dd>'+esc((c.textos||{})[p.clave]||'')+'</dd>'}).join('')+
+    '<dt>Qué le haría seguir</dt><dd>'+esc(c.que_me_haria_seguir||'')+'</dd><dt>Su duda de partida</dt><dd>'+esc(c.duda||'')+'</dd></dl>';
+   return '<tr class="fila" data-i="'+i+'" tabindex="0" aria-expanded="false"><td><b>'+esc(c.nombre)+'</b>, '+c.edad+'<br><span class="evi">'+esc(c.segmento)+'</span></td>'+ps+
+    '<td>'+esc(NB[c.se_baja||'ninguno']||'')+'</td><td>'+esc(c.opcion||'')+'</td><td class="n">'+(c.precio_max!=null?c.precio_max+' '+(D.meta.moneda||''):'—')+'</td></tr>'+
+    '<tr class="det" hidden><td colspan="'+(PS.length+4)+'">'+det+'</td></tr>'}).join('')}
+ tb.addEventListener('click',function(ev){var f=ev.target.closest('tr.fila');if(!f)return;var d=f.nextElementSibling;d.hidden=!d.hidden;f.setAttribute('aria-expanded',String(!d.hidden))});
+ tb.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){var f=ev.target.closest('tr.fila');if(f){ev.preventDefault();f.click()}}});
+ fs.addEventListener('change',pinta);fb.addEventListener('change',pinta);pinta();
+})();
 """
 
 
@@ -725,94 +850,239 @@ def _fecha(iso):
     return "%d de %s de %s" % (int(dd), meses[int(m) - 1], a)
 
 
+def _tarjeta(clase, titulo, sub, cuerpo):
+    if not cuerpo:
+        return ""
+    return '<section class="tarjeta %s"><h3>%s</h3><p class="sub">%s</p>%s</section>' % (clase, e(titulo), e(sub), cuerpo)
+
+
+def texto_fiabilidad(d):
+    f, m = d["fiabilidad"], d["meta"]
+    partes = []
+    if f["separa"] is not None and f["pasos"]:
+        partes.append("La oferta buena de control saca más nota que la mala en %d de los %d pasos." % (f["separa"], f["pasos"]))
+    comp = f["comparaciones"]
+    if "positivo" in comp and "negativo" in comp:
+        sp = sum(1 for x in comp["positivo"] if x["se_nota"] and x["sube"] > x["baja"])
+        sn = sum(1 for x in comp["negativo"] if x["se_nota"] and x["baja"] > x["sube"])
+        partes.append("Frente a la campaña, la buena sube con claridad en %d pasos y la mala baja con claridad en %d (prueba de los signos, menos de 1 vez de cada 20 por azar)." % (sp, sn))
+    if f["ruido"] is not None:
+        sr = sum(1 for x in comp.get("repeticion", []) if x["se_nota"])
+        partes.append("Repetida con los mismos compradores, la campaña se mueve como mucho %s puntos en un paso y %s en ningún paso de forma clara. Por debajo de medio punto, una diferencia no se cuenta como hallazgo." % (_n(f["ruido"], 2), "no cambia" if sr == 0 else "cambia en %d" % sr))
+    a = f.get("acuerdo") or {}
+    if a.get("exacto") is not None:
+        partes.append("Dos evaluadores leyeron las %d respuestas sin saber de qué campaña eran y coincidieron en la nota exacta en el %s %% de los casos (a un punto, en el %s %%)." % (
+            a.get("items", 0), _n(100 * a["exacto"]), _n(100 * a["a_un_punto"])))
+    return partes
+
+
+# ── dashboard ───────────────────────────────────────────────────────────────────
+def render_dashboard(d):
+    h, m = d["hallazgos"] or {}, d["meta"]
+    titulo = h.get("titulo") or "Panel de compradores"
+    firma = h.get("firma") or {}
+    fader = None
+    if d["economia"]:
+        pres = {s["clave"]: s["p"] for s in d["escenarios"]}
+        fader = {"parametros": d["medias"]["parametros"], "anuncios": d["economia"]["anuncios"], "objetivo": d["economia"].get("objetivo"),
+                 "moneda": m["moneda"], "presets": pres}
+    datos_js = json.dumps({"fader": fader, "compradores": d["compradores"], "meta": {"moneda": m["moneda"]},
+                           "pasos": [{"clave": p["clave"], "nombre": p["nombre"]} for p in d["pasos"]]}, ensure_ascii=False).replace("</", "<\\/")
+    mesa = ""
+    if fader:
+        an = d["economia"]["anuncios"]
+        mesa = ('<h2 class="sec">La mesa de mezclas</h2><p class="sec">Mueve cada fader y mira qué sale. Empieza con las medias publicadas del mercado; '
+                'el botón «Lo que supone el plan» pone los valores que necesita la campaña para llegar a su objetivo. Cada fader dice si su media es un dato con fuente o un supuesto.</p>'
+                '<div class="mesa"><section class="tarjeta"><div class="presets">%s</div>'
+                '<div class="fader"><div class="fader-cab"><label for="f-anuncios">Presupuesto de anuncios</label><output id="o-anuncios"></output></div>'
+                '<input type="range" id="f-anuncios" min="200" max="%d" step="100" value="%d"><div class="ref"><span class="chip chip-dato">Campaña</span><span>El de la campaña: %s %s de anuncios (%s %s en total).</span></div></div>'
+                '<div id="faders"></div></section>'
+                '<section class="tarjeta"><h3>Lo que sale</h3><p class="sub">Calculado al momento con los valores de la izquierda.</p><div class="kpis" id="kpis"></div>'
+                '<div id="f-embudo" style="margin-top:12px"></div><div class="veredicto" id="veredicto" role="status"></div></section></div>'
+                % ("".join('<button class="btn" type="button" data-preset="%s" aria-pressed="false">%s</button>' % (e(s["clave"]), e(s["nombre"])) for s in d["escenarios"]),
+                   max(10000, int(an * 3)), int(an), _n(an), m["moneda"], _n(d["economia"].get("total")), m["moneda"]))
+    tabla = ('<h2 class="sec">Los %d compradores, uno por uno</h2><p class="sec">La nota de cada paso es la media de los dos evaluadores, del 1 (no) al 5 (sí).</p>'
+             '<div class="filtros"><select id="f-seg" aria-label="Tipo de negocio"><option value="">Todos los tipos de negocio</option></select>'
+             '<select id="f-baja" aria-label="Dónde se baja"><option value="">Se bajen donde se bajen</option></select><span class="evi" id="cuantos" style="align-self:center"></span></div>'
+             '<div class="tarjeta tabla"><table class="comp"><thead><tr><th>Comprador</th>%s<th>Se baja en</th><th>Elegiría</th><th>Pagaría como mucho</th></tr></thead><tbody id="cuerpo"></tbody></table></div>'
+             % (m["n"], "".join("<th>%s</th>" % e(p["apartado"].replace("El ", "").replace("La ", "").capitalize()) for p in d["pasos"])))
+    fiab = "".join("<p>%s</p>" % e(x) for x in texto_fiabilidad(d))
+    pasos_html = "".join(bloque_paso(p, m["n"]) for p in d["pasos"])
+    sup = ' Los pasos con asterisco los hemos escrito nosotros porque la campaña aún no los tiene.' if m["supuestos"] else ""
+    return """<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{titulo} · Radiografía</title><style>{css}{cssd}</style></head><body>
+<div class="marco">
+<header class="cab-p"><div><div class="ceja">Radiografía de lanzamiento · panel de compradores</div><h1>{titulo}</h1><p>{frase}</p></div>
+<button class="btn" id="tema" type="button">Claro / oscuro</button></header>
+{semaforo}
+<div class="rej"><section class="tarjeta c12"><h3>La nota de la campaña</h3><p class="sub">Dónde cae entre una oferta mala a propósito (0) y una buena a propósito (100), contestadas por los mismos {n} compradores.{rep}</p>{regla}</section></div>
+<div style="margin-top:14px">{tiles}</div>
+<div style="margin-top:14px">{cifras}</div>
+{mesa}
+<h2 class="sec">¿Por qué fiarse?</h2><p class="sec">Antes de mirar la campaña, se comprueba que el panel distingue lo bueno de lo malo.</p>
+<div class="rej"><section class="tarjeta c7"><h3>La campaña frente a los controles</h3><p class="sub">Nota media de cada paso, del 1 al 5.{sup}</p>{gcontroles}</section>
+<section class="tarjeta c5"><h3>Lo que dicen los controles</h3>{fiab}</section></div>
+<h2 class="sec">El embudo, paso a paso</h2><p class="sec">Cada comprador escribe con sus palabras qué haría en cada paso; dos evaluadores que no saben de qué campaña se trata lo puntúan.</p>
+<div class="rej"><section class="tarjeta c12"><h3>Qué contestan</h3><p class="sub">Toca los tramos para ver las cifras.</p>{gembudo}</section>
+<section class="tarjeta c12"><h3>Por qué se bajan, con sus palabras</h3><div class="pasos2">{pasos}</div></section></div>
+<h2 class="sec">Lo que sale solo y lo que no</h2><p class="sec">Algunas dudas se las pusimos nosotros en la ficha a parte de los compradores. Solo cuenta como hallazgo lo que nombran los que no la traían.</p>
+<div class="rej"><section class="tarjeta c7"><h3>Temas que nombran los que no los traían</h3>{gtemas}</section><section class="tarjeta c5"><h3>Lo que no damos como hallazgo</h3>{descartes}</section></div>
+<h2 class="sec">Las cuentas</h2><p class="sec">Tres escenarios con la misma fórmula que la mesa de mezclas.</p>
+<div class="rej"><section class="tarjeta c6">{gesc}</section><section class="tarjeta c6">{tesc}</section></div>
+<h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice cómo de sólido es y de dónde sale.</p>{cambios}
+{tabla}
+<h2 class="sec">A tener en cuenta</h2>{avisos}
+<h2 class="sec">La prueba con dinero real</h2>{test}
+<h2 class="sec">El prompt para corregirlo</h2><p class="sec">Se pega en la IA con la que se hizo la campaña. Primero pregunta lo que solo puede decidir el dueño; después corrige y devuelve los textos listos para evaluarlos otra vez.</p>{prompt}
+<h2 class="sec">De dónde salen las medias</h2>{fuentes}
+<div class="firma" style="margin-top:30px"><p class="pie">{n} compradores simulados · ronda {ronda} · {fecha}. Son compradores simulados, no clientes: sirven para ver dónde se rompe una oferta y comparar versiones, no para prever ventas. Las citas son investigación y no se publican como testimonios. No es asesoramiento financiero, legal ni fiscal.</p><p><b>{firma}</b><br>{contacto}</p></div>
+</div><div id="tip" role="tooltip"></div>
+<script type="application/json" id="datos">{datos}</script><script>{js1}</script><script>{js2}</script><script>{js3}</script></body></html>""".format(
+        titulo=e(titulo), css=CSS, cssd=CSS_DASH, frase=e(h.get("en_una_frase") or h.get("subtitulo") or ""),
+        semaforo=bloque_semaforo(d), n=m["n"], rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
+        regla=g_regla(d, 760), tiles=bloque_tiles(d), cifras=cifras(d), mesa=mesa, sup=sup, gcontroles=g_controles(d, 600), fiab=fiab,
+        gembudo=g_embudo(d, 900, 200), pasos=pasos_html, gtemas=g_temas(d, 600), descartes=lista_descartados(d) or '<p class="evi">Nada descartado.</p>',
+        gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
+        prompt=bloque_prompt(d), fuentes=fuentes_medias(d), ronda=e(m["ronda"]), fecha=e(_fecha(m["hecho"])),
+        firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", "")), datos=datos_js, js1=JS_COMUN, js2=JS_FADERS, js3=JS_TABLA)
+
+
+# ── informe para imprimir ───────────────────────────────────────────────────────
+CSS_PDF = r"""
+@page{size:A4;margin:13mm 13mm 14mm}
+body{background:#fff;font-size:10pt;line-height:1.48}
+.pag{break-after:page}.pag:last-child{break-after:auto}
+h1{font-size:24pt;line-height:1.08;margin:2mm 0 1.5mm}.sub-p{color:var(--tinta2);font-size:11.5pt;margin:0 0 4mm}
+h2{font-size:15pt;margin:0 0 1.5mm}h2+p.ent{color:var(--tinta2);margin:0 0 4mm;max-width:84ch}
+h3{font-size:11pt;margin:5mm 0 2mm}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.dos>div{min-width:0}
+.tarjeta,.cifra,.tile,.cambios li,.test,.semaforo,.paso,.avisos li,.caja{break-inside:avoid}
+.semaforo{padding:3.5mm 5mm;margin:0 0 3mm}.sem-ico{width:12mm;height:12mm;font-size:15pt}.sem-t{font-size:17pt}
+.tiles{gap:2.5mm}.tile{padding:3mm;border-top-width:4px}.tile-num{font-size:17pt}.tile-det{font-size:8.6pt}.tile-cab{font-size:9.6pt}
+.cifras{grid-template-columns:repeat(3,1fr);gap:2.5mm;margin-top:3mm}.cifra{padding:3mm}.cifra .num{font-size:15pt}.cifra .que{font-size:8.8pt;margin:1.5mm 0 2mm}
+.caja{border:1px solid var(--linea);border-radius:10px;padding:4mm}
+.regla{border:1px solid var(--linea);border-radius:10px;padding:2.5mm 4mm 0;margin:0 0 3mm}.regla .cab b{font-size:10pt}
+svg.g{max-width:100%!important}.gw{overflow:visible}
+.prompt pre{max-height:none;overflow:visible;font-size:8.2pt;line-height:1.42;padding:4mm}
+blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.paso{padding:1.6mm 0}.paso h4{font-size:10pt}.paso p.evi{margin:.25em 0;font-size:8.6pt}
+.cambios li{padding:3.5mm 4mm 3mm 13mm}.cambios li::before{left:3.5mm;top:3.5mm;width:7mm;height:7mm;font-size:10pt}
+.pie,.firma{font-size:8.3pt}.ceja{font-size:8pt}.chip,.sol{font-size:7.5pt}
+table.esc{font-size:9pt;min-width:0}
+.cambios li p{font-size:9.2pt;margin:.3em 0}.cambios{gap:2.5mm}.fuentes li{font-size:8.2pt;margin:.15em 0}.metodo li{margin:.2em 0}
+.leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
+"""
+
+
 def render_informe(d):
-    h, m, emb, ec, pr = d["hallazgos"] or {}, d["meta"], d["embudo"], d["economia"], d["precio"]
-    titulo = h.get("titulo") or m["negocio"]
+    h, m = d["hallazgos"] or {}, d["meta"]
+    titulo = h.get("titulo") or "Panel de compradores"
+    firma = h.get("firma") or {}
     n = m["n"]
     P = []
-    P.append("""<section class="pag portada"><div><div class="ceja">Panel de compradores · radiografía de un lanzamiento</div><div class="barra" style="margin-top:6mm"></div>
-<h1>%s</h1><p class="sub">%s</p></div>
-<div>%s<p style="color:var(--tinta2)">%s</p>
-<p class="pie">%s · %d compradores simulados · ronda %s<br>Para: %s</p></div></section>""" % (
-        e(titulo), e(h.get("subtitulo", "")), bloque_semaforo(d), e(h.get("en_una_frase", "")), e(_fecha(m["hecho"])), n, e(m["ronda"]), e(h.get("para_quien") or m["objetivo"])))
+    # 1 · El resultado en un vistazo
+    P.append("""<section class="pag"><div class="ceja">Radiografía de lanzamiento · {fecha}</div>
+<h1>{titulo}</h1><p class="sub-p">{sub}</p>
+{semaforo}
+<div class="regla"><div class="cab"><b>La nota de la campaña: {g} sobre 100</b><span class="evi">0 = una oferta mala a propósito · 100 = una buena a propósito{rep}</span></div>{regla}</div>
+{tiles}
+{cifras}
+<p style="margin:4mm 0 0;font-size:10.5pt">{frase}</p>
+<div class="firma" style="margin-top:4mm"><span>{n} compradores simulados · textos literales de la campaña{sup}</span><span><b>{firma}</b> · {contacto}</span></div>
+</section>""".format(fecha=e(_fecha(m["hecho"])), titulo=e(titulo), sub=e(h.get("subtitulo", "")), semaforo=bloque_semaforo(d),
+                     g=_n(d["global"]) if d["global"] is not None else "—",
+                     rep=(" · la línea gris es la misma campaña repetida (%s)" % _n(d["global_rep"])) if d["global_rep"] is not None else "",
+                     regla=g_regla(d, 700), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")), n=n,
+                     sup=("; %d pasos escritos por nosotros, marcados «por probar»" % len(m["supuestos"])) if m["supuestos"] else "",
+                     firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
 
-    P.append("""<section class="pag"><div class="ceja">1 · El resultado</div><h2>Qué ha salido, en una página</h2>
-<p class="ent">Cinco cifras y seis comprobaciones. Todas están calculadas con las respuestas del panel o con los números de la propia campaña; ninguna está escrita a mano.</p>
-%s<h3>Las señales</h3>%s
-<p class="pie" style="margin-top:4mm">Los listones (%.0f%% de compra, %.0f%% de registro, %.0f%% de dudas reales) son reglas prácticas, no leyes. Se cambian con una opción al generar el informe.</p></section>""" % (
-        cifras(d), bloque_senales(d), 100 * m["listones"]["compra"], 100 * m["listones"]["registro"], 100 * m["listones"]["evidencia"]))
+    # 2 · Cómo leerlo y por qué fiarse
+    P.append("""<section class="pag"><div class="ceja">1 · Cómo leer este informe</div><h2>Por qué fiarse de estos números</h2>
+<p class="ent">Antes de juzgar la campaña se comprueba el instrumento: los mismos {n} compradores contestan también a una oferta hecha mala a propósito y a otra hecha buena a propósito, y a la propia campaña dos veces. Si el panel no distinguiera la buena de la mala, este informe no valdría.</p>
+<div class="caja">{gcon}</div>
+{fiab}
+<h3>Cómo de sólido es cada hallazgo</h3>
+<div class="leer"><div>{s1}<p>Cuentas con las cifras de la campaña o datos con fuente. No dependen del panel.</p></div>
+<div>{s2}<p>Lo dice el panel con los textos reales de la campaña. Orienta con fuerza, pero lo confirma gente real.</p></div>
+<div>{s3}<p>Lo dice el panel sobre un paso que la campaña aún no tiene y que hemos escrito nosotros.</p></div></div>
+<p class="pie" style="margin-top:4mm">Oferta buena de control: {cpos}. Oferta mala: {cneg}.</p></section>""".format(
+        n=n, gcon=g_controles(d, 640), fiab="".join("<p>%s</p>" % e(x) for x in texto_fiabilidad(d)),
+        s1=chip_solidez("firme"), s2=chip_solidez("probable"), s3=chip_solidez("por-probar"),
+        cpos=e(d["fiabilidad"].get("control_positivo") or "—"), cneg=e(d["fiabilidad"].get("control_negativo") or "—")))
 
-    P.append("""<section class="pag"><div class="ceja">2 · Qué cambiar</div><h2>Los cambios, por orden</h2>
-<p class="ent">Cada cambio lleva una etiqueta que dice de dónde sale. «Simulado» significa que lo dicen compradores simulados: orienta, pero se confirma con gente real.</p>
-%s</section>""" % lista_cambios(d))
+    # 3 · El embudo
+    P.append("""<section class="pag"><div class="ceja">2 · El embudo</div><h2>Dónde se rompe, paso a paso</h2>
+<p class="ent">Cada comprador vio la campaña y escribió con sus palabras qué haría en cada paso, suponiendo que había llegado hasta ahí. Dos evaluadores que no sabían de qué campaña se trataba puntuaron cada respuesta del 1 (no) al 5 (sí).{sup}</p>
+<div class="caja">{gemb}</div>
+{pasos}</section>""".format(sup=(" Los pasos con asterisco los hemos escrito nosotros." if m["supuestos"] else ""), gemb=g_embudo(d, 760, 200), pasos="".join(bloque_paso(p, n, 1) for p in d["pasos"])))
 
-    if emb:
-        P.append("""<section class="pag"><div class="ceja">3 · El embudo</div><h2>Dónde se rompe la campaña</h2>
-<p class="ent">A cada comprador se le enseñó el anuncio, la página, el mensaje del equipo comercial y el día del lanzamiento, y se le preguntó cada paso por separado: «si has llegado hasta aquí, ¿sigues?». Del 1 (no) al 5 (sí).</p>
-<div class="caja">%s</div>
-<p class="pie">El primer paso no se puede medir con un panel pequeño: en frío, toca un anuncio del orden de 1 de cada 100 personas. Lo útil está en los otros cuatro.</p>
-<div class="dos" style="margin-top:5mm"><div><h3>Dónde se baja cada uno</h3>%s</div><div><h3>Temperatura de los leads</h3>%s<h3>Por dónde prefieren que les hablen</h3>%s</div></div></section>""" % (
-            g_embudo(d), g_frenos(d, 400), g_temperatura(d, 400), g_canales(d, 400)))
-        P.append("""<section class="pag"><div class="ceja">4 · Con sus palabras</div><h2>Por qué se bajan</h2>
-<p class="ent">Dos respuestas por cada paso en el que alguien se baja. Son investigación: enseñan qué frase falta en la campaña. No son testimonios y no se publican.</p>
-%s</section>""" % citas_frenos(d, 2))
+    # 4 · Lo que sale solo
+    P.append("""<section class="pag"><div class="ceja">3 · Lo que sale solo</div><h2>Hallazgos que no pusimos nosotros</h2>
+<p class="ent">A parte de los compradores les dimos, en su ficha, una duda típica del sector. Si solo la nombran ellos, la duda la pusimos nosotros y no cuenta. Lo que vale es lo que nombran los demás, sin que nadie se lo sugiera.</p>
+<div class="caja">{gt}</div>
+<h3>Lo que no damos como hallazgo</h3>{desc}
+<h3>Otros datos del panel</h3>
+<p>Canal que prefieren para que les hablen: {canales}. Qué elegirían en el formulario: {opciones}. Lo máximo que pagarían al mes: mediana de {pm} (simulado: sirve para decidir qué precios probar, no para fijarlo).</p></section>""".format(
+        gt=g_temas(d, 640), desc=lista_descartados(d) or "<p class='evi'>Nada.</p>",
+        canales=e(", ".join("%s %d" % (k.capitalize() if k != "whatsapp" else "WhatsApp", v) for k, v in sorted((d["canales"] or {}).items(), key=lambda x: -x[1]))),
+        opciones=e(", ".join("%s %d" % (k, v) for k, v in sorted((d["opciones"] or {}).items(), key=lambda x: -x[1]))),
+        pm=e("%s %s" % (_n((d["precio_max"] or {}).get("mediana")), m["moneda"]))))
 
-    if d.get("comparacion"):
-        P.append("""<section class="pag"><div class="ceja">Antes y después</div><h2>Qué cambia con la campaña corregida</h2>
-<p class="ent">%s</p><div class="caja">%s</div>%s</section>""" % (
-            e(h.get("comparacion_texto") or "Los mismos compradores, con la campaña original y con la corregida."), g_comparacion(d), tabla_comparacion(d)))
-    cuentas = ""
-    if ec and ec.get("cuadra") is False:
-        cuentas = "<p>La campaña se propone %s registros con un coste por registro de hasta %s %s. Eso son %s %s, y en anuncios hay %s %s. Con ese coste salen %s registros; para llegar al objetivo, cada registro tendría que costar %s %s.</p>" % (
-            _n(ec["objetivo_registros"]), _n(ec["cpl_objetivo"], 2), m["moneda"], _n(ec["objetivo_registros"] * ec["cpl_objetivo"]), m["moneda"],
-            _n(ec["anuncios"]), m["moneda"], _n(ec["registros_al_cpl_objetivo"]), _n(ec["cpl_necesario"], 2), m["moneda"])
-    precio_txt = ""
-    if pr and pr.get("suelo") is not None:
-        precio_txt = "<p>Por debajo de %s %s desconfían; por encima de %s %s lo rechazan. El punto en el que menos gente lo descarta es %s %s %s. Sirve para acotar qué precios probar, no para fijar el precio.</p>" % (
-            _n(pr["suelo"], 2), m["moneda"], _n(pr["techo"], 2), m["moneda"], _n(pr["optimo"], 2), m["moneda"], e(m["periodo"]))
-    P.append("""<section class="pag"><div class="ceja">5 · Dinero</div><h2>El precio y las cuentas</h2>
-<p class="ent">Dos preguntas distintas: cuánto estaría dispuesto a pagar el comprador y si el objetivo de la campaña cabe en su presupuesto.</p>
-<h3>Rango de precio aceptable</h3><div class="caja">%s</div>%s
-<h3>Lo que promete la campaña frente a lo que da el presupuesto</h3><div class="caja">%s</div>%s
-<div class="dos"><div><h3>Por qué no pagarían hoy</h3>%s</div><div>%s</div></div></section>""" % (
-        g_precio(d), precio_txt, g_cuentas(d), cuentas, g_motivos(d, 400),
-        ("<h3>Qué elegirían en el formulario</h3>" + g_opciones(d, 400)) if g_opciones(d) else ""))
+    # 5 · Las cuentas
+    if d["economia"]:
+        eco = d["economia"]
+        txt = ""
+        if eco.get("conversion_implicita"):
+            txt = ("<p>La campaña quiere %s registros con %s %s de anuncios: %s impresiones con un %s %% de clics dan %s clics, así que tendría que apuntarse el <b>%s %%</b> de quien llega a la página. "
+                   "La mediana publicada para páginas de software es el %s %%. Con las medias del mercado salen unos <b>%s registros a %s %s</b> cada uno.</p>") % (
+                _n(eco["objetivo"]), _n(eco["anuncios"]), m["moneda"], _n(eco["impresiones"]), _n(100 * eco["ctr"], 1), _n(eco["clics"]),
+                _n(100 * eco["conversion_implicita"]), _n(next(p["media"] for p in d["medias"]["parametros"] if p["clave"] == "conversion"), 1),
+                _n(d["escenarios"][1]["r"]["registros"]), _n(d["escenarios"][1]["r"]["cpl"], 2), m["moneda"])
+        P.append("""<section class="pag"><div class="ceja">4 · Las cuentas</div><h2>Lo que promete el plan y lo que da el presupuesto</h2>
+<p class="ent">Aritmética con las cifras de la campaña y con medias publicadas. No sale del panel. En el dashboard hay una mesa de mezclas para mover cada valor y ver el resultado al momento.</p>
+{txt}<div class="caja">{gesc}</div><h3>Los tres escenarios, cifra a cifra</h3>{tesc}
+<p class="pie">«Contestan» y «aceptan la demostración» no tienen una media publicada fiable para leads de una lista de espera: son supuestos (30 % y 40 %) que el test real sustituye por datos. El coste por cliente solo cuenta los anuncios. Fuentes de las medias en la última página.</p></section>""".format(
+            txt=txt, gesc=g_escenarios(d, 680, 260), tesc=tabla_escenarios(d)))
 
-    P.append("""<section class="pag"><div class="ceja">6 · El mercado</div><h2>De qué se queja la gente en lo que ya existe</h2>
-<p class="ent">Quejas sacadas de reseñas públicas de productos parecidos, contadas por las veces que aparecen. Cada una es un punto en el que un producto nuevo puede entrar mejor. Las barras de trazo discontinuo no salen de reseñas: son las objeciones que la propia campaña daba por hechas.</p>
-<div class="caja">%s</div>
-<h3>Las fuentes</h3><ul class="metodo">%s</ul></section>""" % (
-        g_objeciones(d),
-        "".join('<li>%s — <a href="%s">%s</a></li>' % (e(o["texto"]), e(o["url"]), e(o["url"].replace("https://www.", ""))) for o in d["objeciones"] if o.get("url"))))
+    # 6 · Qué cambiar
+    P.append("""<section class="pag"><div class="ceja">5 · Qué cambiar</div><h2>Los cambios, por orden de importancia</h2>
+<p class="ent">Cada cambio dice cómo de sólido es, de dónde sale y qué se gana. Todos están en el prompt del final, listos para pegar en la IA con la que se hizo la campaña.</p>
+{c}</section>""".format(c=lista_cambios(d)))
 
-    P.append("""<section class="pag"><div class="ceja">7 · Antes de decidir</div><h2>Avisos y test con gente real</h2>
-<p class="ent">Lo que conviene saber antes de publicar, y la prueba más barata que confirma o tumba este informe.</p>
-%s<div style="break-inside:avoid"><h3>El test</h3>%s</div>%s</section>""" % (lista_avisos(d), bloque_test(d), ("<p><b>Siguiente paso del análisis.</b> %s</p>" % e(h["siguiente"])) if h.get("siguiente") else ""))
+    # 7 · Antes de gastar
+    P.append("""<section class="pag"><div class="ceja">6 · Antes de gastar</div><h2>Avisos y la prueba con dinero real</h2>
+<p class="ent">Lo que conviene saber antes de publicar, y la forma más barata de confirmar o tumbar este informe con gente de verdad.</p>
+{av}<h3>La prueba</h3>{test}{sig}</section>""".format(av=lista_avisos(d), test=bloque_test(d),
+                                                         sig=("<p style='margin-top:4mm'><b>Siguiente paso.</b> %s</p>" % e(h["siguiente"])) if h.get("siguiente") else ""))
 
+    # 8 · El prompt
     if d.get("prompt"):
-        P.append("""<section class="pag"><div class="ceja">El prompt para corregirlo</div><h2>Para pegar en tu IA</h2>
-<p class="ent">Copia este texto en la IA con la que hiciste la campaña. Primero te preguntará las decisiones que solo puedes tomar tú; después corregirá los textos y te devolverá la campaña en un formato que se puede volver a evaluar con los mismos compradores.</p>
-%s</section>""" % bloque_prompt(d, boton=False))
+        P.append("""<section class="pag"><div class="ceja">7 · Para pegar en tu IA</div><h2>El prompt para corregirlo</h2>
+<p class="ent">Copia este texto en la IA con la que hiciste la campaña (ChatGPT, Claude o la que uses). Primero te hará las preguntas que solo puedes contestar tú; después corregirá los textos y te los devolverá ordenados para evaluarlos otra vez con los mismos compradores.</p>
+{p}</section>""".format(p=bloque_prompt(d, boton=False)))
+
+    # 9 · Método
     P.append("""<section class="pag"><div class="ceja">8 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
 <ol class="metodo">
-<li><b>Objeciones reales.</b> Se leen reseñas públicas de productos parecidos y se cuentan las quejas. Cada una lleva su enlace.</li>
-<li><b>El panel.</b> %d compradores simulados, cada uno con su tipo de negocio, sus ingresos, su forma de comprar y una duda. Cada comprador responde por separado, sin ver a los demás. El reparto es reproducible: con la misma semilla salen las mismas fichas.</li>
-<li><b>La compra.</b> Todos ven el mismo texto y dicen, del 1 al 5, si pagarían hoy. Solo cuenta el 5.</li>
-<li><b>El embudo.</b> Los mismos compradores recorren la campaña paso a paso. Cada paso se pregunta en condicional.</li>
-<li><b>El precio.</b> Cuatro preguntas de precio a cada comprador (método Van Westendorp) dan el suelo, el óptimo y el techo.</li>
-<li><b>Las cuentas.</b> Aritmética con el presupuesto y los objetivos de la propia campaña.</li>
+<li><b>Las fichas.</b> {n} compradores simulados con su tipo de negocio, sus ingresos, su forma de decidir y una duda de partida. Con la misma semilla salen las mismas fichas, así que se pueden comparar versiones.</li>
+<li><b>La campaña, literal.</b> Se enseña con sus propios textos. Lo que la campaña aún no tiene se escribe a partir del plan y se marca «por probar».</li>
+<li><b>Respuesta libre.</b> Cada comprador escribe con sus palabras qué haría en cada paso, sin escala y sin ver a los demás.</li>
+<li><b>Puntuación a ciegas.</b> Dos evaluadores puntúan las respuestas barajadas y sin saber de qué campaña son, con una rúbrica fija del 1 al 5.</li>
+<li><b>Controles.</b> Los mismos compradores contestan a una oferta buena y a una mala hechas a propósito, y a la campaña dos veces, para medir el ruido.</li>
+<li><b>Las cuentas.</b> Aritmética con el presupuesto de la campaña y con medias publicadas, cada una con su fuente.</li>
 </ol>
-<h3>Qué significa cada etiqueta</h3><ul class="metodo">%s</ul>
 <h3>Lo que este informe no dice</h3>
-<ul class="metodo"><li>No dice si el negocio va a ser rentable. Ningún panel simulado puede.</li>
-<li>No prevé ventas ni registros. Los modelos de lenguaje no son clientes; las tasas se leen como orden de magnitud y como comparación entre versiones de la misma oferta.</li>
-<li>No mide cuánta gente toca el anuncio ni cuánto cuesta un registro. Eso sale de la campaña real.</li>
-<li>Con %d compradores, una diferencia pequeña entre dos grupos no significa nada.</li>
+<ul class="metodo"><li>No prevé ventas ni registros: los compradores simulados no son clientes. Las notas sirven para comparar versiones de la misma oferta y para encontrar dónde se rompe.</li>
+<li>No mide el coste real de un clic o de un registro: eso sale de la campaña real, y por eso se propone la prueba de 200 €.</li>
+<li>Con {n} compradores, una diferencia de menos de medio punto entre dos versiones no significa nada.</li>
 <li>No es asesoramiento financiero, legal ni fiscal.</li></ul>
-<p class="pie">Hecho con Panel de compradores · github.com/RubenVisol/panel-de-compradores</p></section>""" % (
-        n, "".join("<li>%s %s</li>" % (chip(k), e(v[1])) for k, v in TIPOS.items()), n))
-
-    return """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>%s · Informe</title><style>%s%s</style></head><body>%s</body></html>""" % (
+<h3>De dónde salen las medias del mercado</h3>{fuentes}
+<h3>Qué significa cada etiqueta</h3><p class="etiquetas">{tipos}</p>
+<p class="pie" style="margin-top:3mm">Ronda {ronda}{rep} · instrumento {ins} · <b>{firma}</b> · {contacto}</p></section>""".format(
+        n=n, fuentes=fuentes_medias(d), tipos=" ".join("%s %s" % (chip(k), e(v[1])) for k, v in TIPOS.items()),
+        ronda=e(m["ronda"]), rep=(" (repetición: %s)" % e(m["repeticion"])) if m["repeticion"] else "", ins=e(m["instrumento"] or ""),
+        firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
+    return """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>%s · Radiografía</title><style>%s%s</style></head><body>%s</body></html>""" % (
         e(titulo), CSS, CSS_PDF, "".join(P))
 
 
@@ -833,15 +1103,17 @@ def a_pdf(ruta_html, ruta_pdf):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Dashboard e informe visual del panel.")
+    ap = argparse.ArgumentParser(description="Dashboard con faders e informe visual del panel.")
     ap.add_argument("--dir", default="panel")
+    ap.add_argument("--ronda", help="ronda principal (por defecto, la primera con embudo)")
+    ap.add_argument("--repeticion", help="ronda con la misma campaña para medir el ruido (por defecto, la otra)")
+    ap.add_argument("--positivo", help="carpeta del control positivo (por defecto <dir>/controles/positivo)")
+    ap.add_argument("--negativo", help="carpeta del control negativo (por defecto <dir>/controles/negativo)")
+    ap.add_argument("--medias", help="medias de mercado (por defecto medias.json junto a este script)")
     ap.add_argument("--pdf", action="store_true", help="además escribe informe.pdf (necesita Chrome o Chromium)")
-    ap.add_argument("--min-compra", type=float, default=0.10)
-    ap.add_argument("--min-registro", type=float, default=0.20)
-    ap.add_argument("--min-evidencia", type=float, default=0.5)
     a = ap.parse_args(argv)
     try:
-        d = reunir(a.dir, a.min_compra, a.min_registro, a.min_evidencia)
+        d = reunir(a.dir, a.ronda, a.repeticion, a.positivo, a.negativo, a.medias)
         sal = os.path.join(a.dir, "informe")
         os.makedirs(sal, exist_ok=True)
         with open(os.path.join(sal, "datos.json"), "w", encoding="utf-8") as fh:
@@ -853,7 +1125,7 @@ def main(argv=None):
             with open(os.path.join(sal, "prompt-correccion.md"), "w", encoding="utf-8") as fh:
                 fh.write(d["prompt"] + "\n")
         print("Escrito %s/datos.json, dashboard.html e informe.html" % sal)
-        print("Semáforo: %s (%d de %d señales no pasan)" % (d["semaforo"]["texto"], sum(1 for s in d["senales"] if s["estado"] == "falla"), len(d["senales"])))
+        print("Semáforo: %s · nota %s/100" % (d["semaforo"]["texto"], _n(d["global"]) if d["global"] is not None else "—"))
         if a.pdf:
             print("Escrito %s" % a_pdf(os.path.join(sal, "informe.html"), os.path.join(sal, "informe.pdf")))
     except ErrorInforme as err:

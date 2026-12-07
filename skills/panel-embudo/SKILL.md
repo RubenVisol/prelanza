@@ -33,6 +33,7 @@ Escribe `panel/campana.json` con lo que vería el comprador en cada momento:
 
 ```json
 {
+  "nombre": "nombre de esta versión",
   "anuncio": "el anuncio tal como sale: formato, texto en pantalla, copy, botón",
   "pagina": "la página a la que llega: promesa, qué se le pide, qué recibe",
   "opciones": ["Arranca", "Impulsa"],
@@ -41,13 +42,15 @@ Escribe `panel/campana.json` con lo que vería el comprador en cada momento:
   "precio": null,
   "moneda": "€",
   "periodo": "al mes",
-  "presupuesto": {"anuncios": 2400, "objetivo_registros": 1500, "cpl_objetivo": 4}
+  "supuestos": ["pagina", "contacto", "llamada"],
+  "presupuesto": {"total": 3000, "anuncios": 2400, "objetivo_registros": 1500, "cpl_objetivo": 4,
+                  "impresiones_objetivo": 300000, "ctr_objetivo": 0.015}
 }
 ```
 
-- Copia los textos de la campaña. Si falta una pieza (la página no existe todavía,
-  no hay guion del equipo comercial), escríbela a partir de la oferta, **díselo al
-  usuario y apúntalo como supuesto** en `panel/hallazgos.json`.
+- Copia los textos de la campaña **literales**. Si falta una pieza (la página no
+  existe todavía, no hay guion del equipo comercial), escríbela solo con frases de
+  la oferta, **ponla en `supuestos`** y díselo al usuario. El informe la marca.
 - `precio: null` significa que el comprador nunca ve un precio. No pongas uno que
   la campaña no enseña.
 - `opciones` es lo que se elige en el formulario, si hay algo que elegir.
@@ -62,50 +65,64 @@ EMBUDO encargos
 Igual que en el panel: por cada tanda, un mensaje con una llamada a Agent por
 comprador (`subagent_type: general-purpose`, `description: embudo <id>`,
 `prompt: Lee <ruta del encargo> y síguelo al pie de la letra. Es todo tu encargo.`).
-Después de la última tanda:
+Después de la última tanda, `EMBUDO comprobar`. Nunca escribas tú una respuesta:
+`EMBUDO guardar <id>` archiva la de un comprador que la imprimió en vez de escribirla.
+
+El comprador **no puntúa**: escribe con sus palabras qué haría en cada paso,
+suponiendo que ha llegado hasta ahí (cada paso por separado). Puntuarse a sí mismo
+daba notas que no distinguían una oferta buena de una mala.
+
+## Paso 3: los controles (obligatorio antes de entregar)
+
+Sin controles no se sabe si el panel distingue algo. Con las **mismas fichas**
+(misma semilla y mismo número):
+
+- `panel/controles/positivo/`: una oferta buena a propósito (precio claro y bajo,
+  prueba gratis, sin permanencia, soporte humano, se puede usar ya).
+- `panel/controles/negativo/`: una mala a propósito (precio alto con alta y
+  permanencia, jerga, no disponible hasta dentro de meses, formulario largo,
+  llamadas insistentes).
+- Una segunda ronda en `panel/` con la misma campaña (repetición A/A): mide el ruido.
+
+Cada uno es un panel normal (`panel.py iniciar` + `EMBUDO iniciar` + encargos).
+
+## Paso 4: clasificación ciega
+
+Dos evaluadores puntúan todas las respuestas a la vez, barajadas y sin saber de
+qué campaña ni de qué ronda son:
 
 ```bash
-EMBUDO comprobar
-EMBUDO recuento
-EMBUDO economia        # añade --cpl 6,5 por cada coste por registro que quieras probar
+EMBUDO clasificar preparar --dirs panel panel/controles/positivo panel/controles/negativo
+EMBUDO clasificar encargos --evaluadores 2      # un Agent por encargo, como los compradores
+EMBUDO clasificar recoger                        # notas, kappa ponderado y acuerdo
+EMBUDO recuento --ronda R01                      # en cada carpeta y cada ronda
+EMBUDO comparar R01 R02                          # la repetición: no debería «notarse» nada
+EMBUDO comparar R01 --con panel/controles/positivo
+EMBUDO economia
 ```
 
-Nunca escribas tú una respuesta. `EMBUDO guardar <id>` archiva la de un comprador
-que la imprimió en vez de escribirla.
+Si la oferta buena no saca más nota que la mala en casi todos los pasos, o la
+repetición «se nota», **no entregues**: el panel no está midiendo. Si el acuerdo
+exacto entre evaluadores baja del 70 %, revisa la rúbrica.
 
-## Paso 3: cómo leerlo
+## Paso 5: cómo leerlo
 
-Cada paso se pregunta **por separado y en condicional**: «supón que has llegado
-hasta aquí; ¿sigues?». En la vida real quien lee la página ya tocó el anuncio.
-Preguntarlo en frío a todo el panel da cero en todos los pasos (está probado: fue
-la primera versión de esta skill).
+1. Dónde cae la campaña entre la mala (0) y la buena (100), paso a paso.
+2. En qué paso se pierde más gente y por qué (el motivo que más se repite).
+3. **Temas espontáneos.** `recuento` separa, para cada duda típica, a los que la
+   traían en su ficha de los que no. Solo es hallazgo lo que nombran los que no
+   la traían. Si solo la nombran los sembrados, la pusimos nosotros: dilo.
+4. Los pasos que no estaban en la campaña y escribiste tú van en `supuestos`
+   y se leen como «por probar».
+5. Si el objetivo cabe en el presupuesto, y qué conversión de la página supone.
 
-Dale al usuario:
-
-1. En qué paso se pierde más gente, y la frase que más se repite en ese paso.
-2. Fríos, templados y calientes: cómo llegarían al equipo comercial.
-3. Por dónde prefieren que les hablen, comparado con el canal que piensa usar.
-4. Si el objetivo cabe en el presupuesto (`economia` lo calcula y lo dice).
-5. Lo máximo que pagarían, si la campaña no enseña precio.
-
-## Paso 4: corregir y volver a probar
+## Paso 6: corregir y volver a probar
 
 `/panel-informe` deja un prompt para que el dueño corrija la campaña con su IA.
-Cuando vuelva con la campaña corregida:
-
-```bash
-python3 "<carpeta de panel-compradores>/panel.py" iniciar --cliente panel/cliente.json --pitch panel/pitch.md --n <los mismos>
-EMBUDO iniciar --campana panel/campana.json      # guarda antes la anterior como campana-v1.json
-EMBUDO encargos                                  # y lanza las tandas
-EMBUDO recuento
-EMBUDO comparar
-```
-
-La ronda nueva hereda la semilla: son los mismos compradores con otra campaña.
-`comparar` dice, paso a paso, cuántos suben y cuántos bajan de nota y si eso «se
-nota» o puede ser azar (prueba de los signos). Dos cosas que no hay que confundir:
-que la nota suba de 2 a 3 es que el freno se ha movido, no que ahora digan que sí.
-Y si la campaña corregida la has escrito tú para probar, es hipotética: dilo.
+Con la campaña corregida, ronda nueva del panel con la misma semilla, `EMBUDO
+iniciar`, encargos, clasificación (solo de lo nuevo) y `EMBUDO comparar`. Una
+diferencia de menos de medio punto, o menor que la de la repetición, no cuenta.
+Si la campaña corregida la has escrito tú para probar, es hipotética: dilo.
 
 ## Lo que no mide
 
@@ -122,5 +139,5 @@ propón cambiar la campaña y repetir con una ronda nueva del panel.
 
 ## Salida
 
-`panel/rondas/Rnn/embudo/` (`resultados.json`, `resultados.md`, `economia.json`).
+`panel/rondas/Rnn/embudo/` (`notas.json`, `acuerdo.json`, `resultados.json`, `resultados.md`, `economia.json`).
 Siguiente: `/panel-informe`.

@@ -45,14 +45,20 @@ def cargar(d):
 
 def resumen(casos):
     utiles = [c for c in casos if c["simulada"] > 0]
+    # Un caso en el que el panel dijo 0 no sirve para calcular un factor, pero no se esconde:
+    # si en la realidad hubo ventas, el panel está mal calibrado y no se puede corregir con un número.
+    ceros = [c for c in casos if c["simulada"] <= 0]
+    fallos = [c for c in ceros if c["real"] > 0]
     out = {"casos": len(utiles), "aplicable": False, "factor": None, "factor_min": None, "factor_max": None,
-           "personas": sum(c["personas"] for c in utiles)}
+           "personas": sum(c["personas"] for c in utiles), "ceros": len(ceros), "ceros_con_ventas": len(fallos),
+           "aviso": ("En %d caso(s) el panel dijo 0 y en la realidad hubo ventas: el panel se queda corto y no se "
+                     "corrige con un factor. Revisa el instrumento." % len(fallos)) if fallos else None}
     if not utiles:
         return out
     out["factor"] = sum(c["real"] for c in utiles) / sum(c["simulada"] for c in utiles)
     ratios = [c["real"] / c["simulada"] for c in utiles]
     out["factor_min"], out["factor_max"] = min(ratios), max(ratios)
-    out["aplicable"] = len(utiles) >= MINIMO
+    out["aplicable"] = len(utiles) >= MINIMO and not fallos
     return out
 
 

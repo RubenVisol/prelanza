@@ -1,97 +1,94 @@
 ---
 name: panel-informe
 description: >-
-  El informe visual de la evaluación: un dashboard interactivo y un PDF con
-  semáforo, señales calculadas, embudo, rango de precio, objeciones del mercado,
-  cambios por orden y el test con gente real, hechos los dos del mismo archivo de
-  datos. Cada afirmación lleva una etiqueta que dice si es un dato, un cálculo,
-  algo simulado, un supuesto o algo sin verificar. Úsala cuando el usuario diga
-  «hazme el informe», «el PDF», «el dashboard», «enséñamelo con gráficas»,
-  «algo que pueda enseñar al cliente» o al terminar una evaluación.
+  El informe visual de la evaluación: un PDF que se entiende en un segundo
+  (semáforo general, nota de 0 a 100 entre una oferta mala y una buena de
+  control, un semáforo por apartado con su solidez) seguido del desarrollo y del
+  prompt de corrección, y un dashboard con mesa de mezclas (faders de presupuesto,
+  CPM, CTR, conversión, cierre, precio y bajas con medias de mercado y fuentes).
+  Úsala cuando el usuario diga «hazme el informe», «el PDF», «el dashboard»,
+  «los faders», «algo que pueda enseñar al cliente» o al terminar una evaluación.
 argument-hint: "[--pdf]"
 ---
 
 # panel-informe
 
-Todo lo que han dejado las otras skills en `panel/`, en dos formatos: uno para
-mirar y tocar, otro para entregar.
-
 ```bash
 python3 "${CLAUDE_SKILL_DIR}/informe.py" --dir panel --pdf
 ```
 
-Escribe en `panel/informe/`:
+Necesita lo que deja `/panel-embudo` con el instrumento `texto-rubrica-v1`: la
+ronda principal, la repetición A/A (otra ronda con la misma campaña) y los
+controles en `panel/controles/positivo` y `panel/controles/negativo`, ya
+clasificados. Rechaza rondas del instrumento antiguo.
 
-- `datos.json`: todo junto. Es la única fuente del dashboard y del PDF.
-- `dashboard.html`: una sola página, sin nada de fuera. Modo claro y oscuro,
-  gráficas con detalle al tocar, y los compradores uno por uno con filtros.
-- `informe.html` e `informe.pdf`: el documento, en A4. El PDF necesita Chrome o
-  Chromium; si no hay, abre `informe.html` e imprime a PDF.
+Escribe en `panel/informe/`: `datos.json` (la única fuente), `dashboard.html`,
+`informe.html`, `informe.pdf` (con Chrome o Chromium) y `prompt-correccion.md`.
 
-## Antes de generarlo: `panel/hallazgos.json`
+## Lo que calcula solo
 
-Es lo único que escribes tú. El resto lo calculan los scripts.
+- **La nota de 0 a 100** de cada paso: dónde cae la campaña entre la oferta mala
+  (0) y la buena (100) de control. La global es la media. La repetición da la
+  misma cuenta con la ronda A/A: es el margen de ruido, y se enseña.
+- **Semáforos por apartado**: verde desde 66, ámbar desde 33, rojo por debajo.
+  Más «El precio» (rojo si la campaña no lo enseña) y «Las cuentas» (rojo si el
+  objetivo no cabe en el presupuesto o si el plan supone que se apunta más del
+  12 % de quien llega a la página).
+- **Solidez**: «firme» (cuentas y datos), «probable» (panel con textos literales),
+  «por probar» (panel sobre un paso que escribimos nosotros, los `supuestos`).
+- **Fiabilidad**: en cuántos pasos separa la buena de la mala, cuánto se mueve la
+  repetición, el acuerdo entre evaluadores y la prueba de los signos.
+- **Temas**: «sale solo», «reacción a la campaña» o «lo pusimos nosotros».
+- **Escenarios**: lo que supone el plan, las medias del mercado y un objetivo
+  corregido, con la misma fórmula que los faders.
+
+## Las medias de mercado: `medias.json`
+
+Cada fader tiene su media, su rango publicado, su tipo (`dato`, `supuesto`,
+`simulado`) y sus fuentes. Donde no hay una media fiable (contestan al equipo,
+aceptan la demo) es un supuesto y lo dice. Revísalas cada seis meses y cámbialas
+por las del mercado del cliente (EE. UU. hispano, LatAm) cuando toque.
+
+## Lo que escribes tú: `panel/hallazgos.json`
 
 ```json
 {
-  "titulo": "nombre del proyecto",
-  "subtitulo": "qué es este informe, en una línea",
-  "para_quien": "el cliente del proyecto",
-  "en_una_frase": "lo que ha salido, sin adjetivos",
-  "cambios": [{"titulo": "", "por_que": "", "evidencia": "", "tipo": "simulado", "pregunta": "", "instruccion": ""}],
+  "titulo": "", "subtitulo": "", "para_quien": "", "en_una_frase": "",
+  "firma": {"nombre": "quién firma el informe", "contacto": "web o email"},
+  "cambios": [{"titulo": "", "paso": "clic|registro|contacto|llamada|pago|cuentas", "solidez": "firme|probable|por-probar",
+               "tipo": "dato|calculo|simulado|supuesto|sin-verificar", "por_que": "", "evidencia": "", "gana": "",
+               "pregunta": "decisión del dueño", "instruccion": "lo que hace la IA"}],
+  "descartados": [{"tema": "", "por_que": "por qué no es hallazgo"}],
   "avisos": [{"titulo": "", "detalle": "", "tipo": "dato", "fuente": "https://...", "instruccion": ""}],
-  "comparacion_texto": "si hay segunda ronda: qué se cambió y quién lo decidió",
   "test_real": {"nombre": "", "como": "", "numero": "", "despues": ""},
-  "siguiente": "el siguiente paso del análisis"
+  "siguiente": ""
 }
 ```
 
-Las reglas:
+- Como mucho cinco cambios, por orden de lo que más mueve. La evidencia son
+  números contados en `datos.json`, no impresiones.
+- Un tema que solo nombran los que lo traían en la ficha va en `descartados`,
+  nunca en `cambios`.
+- La fecha o norma que pueda cambiar (Verifactu, factura electrónica) se escribe
+  con lo que está en vigor y lo anunciado, y con fuente.
+- El número que decide el test se escribe antes de hacer el test.
 
-- **Cada cambio y cada aviso lleva su `tipo`**: `dato` (con `fuente`), `calculo`
-  (aritmética con cifras del proyecto), `simulado` (lo dice el panel), `supuesto`
-  (no estaba escrito y lo has supuesto) o `sin-verificar`. Si dudas entre dos,
-  pon el más débil.
-- **La evidencia de un cambio son números contados**, no impresiones: «14 de 20
-  dicen…». Cuéntalos en `resultados.json` antes de escribirlos.
-- Como mucho cinco cambios, por orden de lo que más mueve.
-- **El número que decide** del test se escribe antes de hacer el test.
-- Lo que hayas supuesto para poder probar (una página que no existía, un precio,
-  un canal) va en un aviso de tipo `supuesto`. Siempre.
+## El prompt
 
-## El prompt de corrección
+Primero pregunta las decisiones del dueño (las `pregunta`), después aplica los
+cambios y devuelve la campaña con títulos en texto llano (ANUNCIO, PÁGINA…), no
+en JSON: lo pega alguien que no es técnico. Termina diciendo que se devuelva a
+quien firma el informe para la segunda ronda.
 
-Si un cambio lleva `pregunta`, es una decisión del dueño (un precio, qué se puede
-enseñar hoy, qué canal): el prompt se la pregunta antes de tocar nada y prohíbe
-inventarla. Si lleva `instruccion`, es lo que tiene que hacer la IA. Los avisos
-con `instruccion` entran como correcciones de texto. El informe escribe el
-prompt en `prompt-correccion.md`, en el dashboard (con botón de copiar) y en el
-PDF. El prompt pide de vuelta la campaña en el formato de `campana.json`, para
-pasarla otra vez por `/panel-embudo` y comparar.
+## Antes de entregar
 
-Si hay dos rondas de embudo comparadas, el informe añade la sección «Antes y
-después». El diagnóstico (semáforo, señales) sigue siendo el de la ronda que
-tiene el panel de compra.
-
-## El semáforo
-
-Lo calcula `informe.py`, no lo escribes tú. Cuenta cuántas señales no pasan:
-ninguna, «Listo para un test real»; una o dos, «Ajustar antes de gastar»; tres o
-más, «No lanzar así». Los listones son reglas prácticas y se cambian con
-`--min-compra`, `--min-registro` y `--min-evidencia`; si los cambias, di por qué.
-
-No hay nota del 0 al 10. Un número así sin una rúbrica fija y sin casos reales
-detrás es precisión falsa.
-
-## Después de generarlo
-
-Ábrelo y míralo antes de entregarlo: que no se corte ninguna gráfica, que el PDF
-no tenga páginas medio vacías y que cada cifra del texto coincida con
-`datos.json`. Si el usuario quiere enseñarlo, publica `dashboard.html` como
-artefacto y entrégale el PDF.
+Mira el PDF página a página (`pdftoppm`): la primera página tiene que contarlo
+todo; ninguna página medio vacía; ninguna etiqueta cortada. Comprueba que cada
+cifra del texto de `hallazgos.json` coincide con `datos.json`. Publica
+`dashboard.html` como artefacto y entrega el PDF.
 
 ## Reglas
 
-- Nunca «rentable», «validado» ni «funciona». Lo máximo es «Listo para un test real».
+- Nunca «rentable», «validado» ni «funciona». Lo máximo es «Listo para un test con dinero real».
 - Las citas del panel son investigación. No se usan como testimonios.
 - No es asesoramiento financiero, legal ni fiscal.
