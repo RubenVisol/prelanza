@@ -183,6 +183,12 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
     analistas = _json(os.path.join(d, "analistas.json"))
     antes_despues = _json(os.path.join(d, "antes_despues.json"))
     real = _json(os.path.join(d, "real.json"))
+    parte2 = _json(os.path.join(d, "parte2.json"))
+    if parte2:
+        for g in parte2.get("grupos", []):
+            g["res"] = _json(os.path.normpath(os.path.join(d, g["resultados"])))
+        if parte2.get("expertos"):
+            parte2["exp"] = _json(os.path.normpath(os.path.join(d, parte2["expertos"])))
     campana = res.get("campana") or {}
     moneda = campana.get("moneda", "€")
     n = res["respondieron"]
@@ -319,7 +325,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         "pasos": pasos, "fiabilidad": fiab, "economia": eco, "escenarios": escenarios, "medias": med,
         "temas": temas, "temperatura": res.get("temperatura"), "canales": res.get("canales"), "opciones": res.get("opciones"),
         "precio_max": res.get("precio_max"), "compradores": res.get("compradores", []), "campana": campana,
-        "mercado": mercado, "analistas": analistas, "antes_despues": antes_despues, "real": real,
+        "mercado": mercado, "analistas": analistas, "antes_despues": antes_despues, "real": real, "parte2": parte2,
     }
     datos["prompt"] = prompt_correccion(datos)
     return datos
@@ -729,6 +735,79 @@ def bloque_antes_despues(d, pdf=False):
         cautela=e(ad["cautela"]), tabla=tabla, k="0,98", der=_n(ad["deriva_clasificador"], 2), coste=_n(ad["coste_usd"], 2))
 
 
+def g_parte2(d, ancho=640, etiqueta=200):
+    """Cuántos pagarían el básico (sí o probablemente) a cada precio, por público."""
+    p2 = d.get("parte2") or {}
+    gs = [g for g in p2.get("grupos", []) if g.get("res")]
+    if not gs:
+        return ""
+    CORTO = {"mitad": "A mitad de precio", "previsto": "Al precio de referencia", "alto": "Un 50 % más caro"}
+    vs = [CORTO.get(v["clave"], v["nombre"]) for v in gs[0]["res"]["variantes"]]
+    mx = max(max(v["pago_si_o_probable"] for v in g["res"]["variantes"]) for g in gs) or 1
+    mx = max(mx, 20)
+    zona, alto, y0 = ancho - etiqueta - 60, 22, 6
+    out, y = [], y0
+    cls = ["s1", "s2"]
+    for vi, vn in enumerate(vs):
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + alto + 4, e(vn)))
+        for gi, g in enumerate(gs):
+            v = g["res"]["variantes"][vi]
+            w = zona * v["pago_si_o_probable"] / mx
+            out.append(_barra(etiqueta, y + gi * alto, max(w, 1.5), alto - 4, cls[gi % 2], "%s · %s: %d de %d" % (g["nombre"], vn, v["pago_si_o_probable"], v["n"])))
+            out.append('<text class="t-val" x="%.1f" y="%d">%d de %d</text>' % (etiqueta + max(w, 1.5) + 6, y + gi * alto + alto - 8, v["pago_si_o_probable"], v["n"]))
+        y += alto * len(gs) + 12
+    svg = _svg(ancho, y, "".join(out), "Cuántos pagarían el plan básico a cada precio")
+    ley = '<div class="ley">' + "".join('<span><i class="%s"></i>%s</span>' % (cls[i % 2], e(g["nombre"])) for i, g in enumerate(gs)) + '</div>'
+    return svg + ley
+
+
+def bloque_parte2(d, pdf=False):
+    p2 = d.get("parte2")
+    if not p2:
+        return ""
+    gs = [g for g in p2.get("grupos", []) if g.get("res")]
+    exp = p2.get("exp") or {}
+    m = d["meta"]
+    def var(g, clave="previsto"):
+        return next((v for v in g["res"]["variantes"] if v["clave"] == clave), g["res"]["variantes"][len(g["res"]["variantes"]) // 2])
+    def top(dic, k=2, fmt="%s (%d)"):
+        xs = [(a, b) for a, b in sorted(dic.items(), key=lambda x: -x[1]) if b]
+        return ", ".join(fmt % (a, b) for a, b in xs[:k]) or "—"
+    filas = [
+        ("Qué producto vieron", lambda g: e(g["producto"])),
+        ("Lo probarían gratis (sí o probablemente)", lambda g: "%d de %d" % (var(g)["prueba_si_o_probable"], var(g)["n"])),
+        ("Pagarían el plan básico al precio previsto (sí o probablemente)", lambda g: "<b>%d de %d</b> (seguro: %d)" % (var(g)["pago_si_o_probable"], var(g)["n"], var(g)["pago_si"])),
+        ("Lo máximo que pagarían al mes, lo más típico", lambda g: "%s %s" % (_n(var(g)["precio_max_mediana"]), m["moneda"])),
+        ("Los módulos que más pagarían", lambda g: e(top(var(g)["modulos"], 2, "%s (%d de 100)"))),
+        ("Lo que más valoran", lambda g: e(top(g["temas"].get("lo_que_mas_sirve", {}), 2, "%s (%d)"))),
+        ("Lo que les sobra", lambda g: e(top(g["temas"].get("lo_que_sobra", {}), 2, "%s (%d)"))),
+        ("Lo que más les frena", lambda g: e(top(g["temas"].get("duda_principal", {}), 2, "%s (%d)"))),
+        ("Con qué lo comparan", lambda g: e(top(g["temas"].get("lo_compara_con", {}), 2, "%s (%d)"))),
+        ("Nota de los cinco expertos", lambda g: ("<b>%s sobre 10</b>" % _n(exp[g["clave"]]["_media"], 1)) if g["clave"] in exp else "—"),
+    ]
+    cab = "".join("<th>%s</th>" % e(g["nombre"]) for g in gs)
+    tabla = '<table class="esc comp-t p2-t"><thead><tr><th></th>%s</tr></thead><tbody>%s</tbody></table>' % (
+        cab, "".join("<tr><td>%s</td>%s</tr>" % (e(a), "".join("<td>%s</td>" % f(g) for g in gs)) for a, f in filas))
+    hall = "".join('<li><b>%s</b><p>%s</p></li>' % (e(h["titulo"]), e(h["texto"])) for h in p2.get("hallazgos", []))
+    rec = "".join("<li>%s</li>" % e(r) for r in p2.get("recomendaciones", []))
+    cau = "".join("<li>%s</li>" % e(c) for c in p2.get("cautelas", []))
+    n = gs[0]["n"] if gs else m["n"]
+    intro = ("<p class=\"ent\">Hasta aquí hemos probado la campaña. Aquí probamos el producto: enseñamos CRMe, con sus funciones y sus precios, a dos grupos de %d personas simuladas. "
+             "Uno son autónomos, emprendedores y pymes (el público del documento de Fran) y el otro, directivos de grupos de hostelería y ocio con varios locales (como Costa Este). "
+             "Cada persona vio el producto con tres precios distintos, cada vez por separado, y nos dijo si lo probaría, si pagaría, qué módulos contrataría, qué le sobra y qué le frena. "
+             "Y los cinco expertos opinaron de las dos versiones.</p>" % n)
+    return ("""{intro}<div class="aviso-h"><b>Sobre qué se ha hecho.</b> {base}</div>
+<h3>Los dos públicos, cara a cara</h3>{tabla}
+<div style="break-inside:avoid"><h3>Cuántos pagarían a cada precio</h3><p class="pie" style="margin:0 0 2mm">El precio de referencia es el de Fran para autónomos y pymes, y una hipótesis nuestra para los directivos.</p><div class="caja">{g}</div></div>
+<p class="pie">Que cuantos más sube el precio, menos pagarían, es lo esperable: sirve también para comprobar que la prueba distingue algo.{baja}</p>
+<h3>Lo que hemos visto</h3><ol class="cambios p2-h">{hall}</ol>
+<div style="break-inside:avoid"><h3>Lo que recomendamos</h3><ol class="metodo">{rec}</ol></div>
+<h3>Lo que esta parte no dice</h3><ul class="metodo">{cau}</ul>""").format(
+        intro=intro, base=e(p2.get("base", "")), tabla=tabla, g=g_parte2(d, 640, 230),
+        baja=(" Aquí se cumple en los dos públicos." if all(g["res"].get("baja_con_el_precio") for g in gs) else " Ojo: no se cumple en todos los públicos."),
+        hall=hall, rec=rec, cau=cau)
+
+
 def tabla_escenarios(d):
     esc, m = d["escenarios"], d["meta"]
     if not esc:
@@ -899,6 +978,7 @@ table.esc th:first-child{text-align:left}table.esc td{padding:6px 8px;border-bot
 table.esc tr.sep td{border:0;padding:3px}
 .metodo{padding-left:1.1em}.metodo li{margin:.35em 0}.fuentes li{font-size:13px}
 .dentro{display:grid;grid-template-columns:1fr;gap:10px}.pieza .ej{color:var(--tinta);background:var(--fondo);border-radius:8px;padding:6px 10px;margin-top:6px}.pn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acento);color:#fff;font-size:12px;margin-right:8px;vertical-align:1px}.pieza{border:1px solid var(--linea);border-left:4px solid var(--acento);border-radius:10px;padding:10px 14px;background:var(--sup)}.pieza b{font-size:14.5px}.pieza p{margin:.3em 0 0;font-size:13px;color:var(--tinta2)}
+.p2-t td:first-child{color:var(--tinta2);width:30%}.p2-h{margin-top:6px}
 .huecos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hueco{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}.hueco p{margin:.35em 0;font-size:13.5px}
 blockquote.cm{border-left-color:var(--s1)}table.comp-t td{vertical-align:top;font-size:12.5px}table.comp-t th{text-align:left}table.comp-t td.n{text-align:left}
 .analistas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.analista{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}
@@ -1251,7 +1331,7 @@ def render_dashboard(d):
         semaforo=bloque_semaforo(d), n=m["n"], dentro=bloque_dentro(d), rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
         regla=g_regla(d, 760), tiles=bloque_tiles(d), cifras=cifras(d), mesa=mesa, sup=sup, gcontroles=g_controles(d, 600), fiab=fiab,
         gembudo=g_embudo(d, 900, 200), pasos=pasos_html, gtemas=g_temas(d, 600), descartes=lista_descartados(d) or '<p class="evi">Nada descartado.</p>',
-        mercado=bloque_mercado_dash(d), analistas=bloque_analistas_dash(d) + bloque_antes_despues_dash(d), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
+        mercado=bloque_mercado_dash(d), analistas=bloque_analistas_dash(d) + bloque_antes_despues_dash(d) + (('<h2 class="sec">Parte 2 · El producto</h2><section class="tarjeta">%s</section>' % bloque_parte2(d)) if d.get("parte2") else ""), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
         prompt=bloque_prompt(d), fuentes=fuentes_medias(d), ronda=e(m["ronda"]), fecha=e(_fecha(m["hecho"])),
         firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", "")), datos=datos_js, js1=JS_COMUN, js2=JS_FADERS, js3=JS_TABLA)
 
@@ -1284,6 +1364,7 @@ table.esc{font-size:9pt;min-width:0}
 .cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8pt;margin:.1em 0}.metodo li{margin:.05em 0;font-size:8.7pt}.fuentes li{font-size:7.8pt}.metodo+h3,ul.metodo+h3{margin-top:3.5mm}
 .resumen{font-size:10.5pt;margin:0 0 2mm}.h-port{margin:3mm 0 1.5mm;font-size:10.5pt}
 .dentro{gap:2.5mm}.pieza{padding:2.6mm 4mm;break-inside:avoid}.pieza b{font-size:10.3pt}.pieza p{font-size:8.9pt;line-height:1.42}.pieza .ej{padding:1.6mm 3mm;margin-top:1.5mm}.pn{width:5mm;height:5mm;font-size:8pt}
+h3{break-after:avoid}.p2-t td{font-size:8.6pt}.p2-h li{padding:2.5mm 4mm 2mm 12mm}.p2-h li p{font-size:8.8pt}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
@@ -1300,11 +1381,10 @@ def render_informe(d):
     P.append("""<section class="pag"><div class="ceja">Prelanza · Radiografía de lanzamiento · {fecha}</div>
 <h1>{titulo}</h1><p class="sub-p">{sub}</p>
 {semaforo}
-<p class="resumen"><b>En resumen.</b> {frase}</p>
+<p class="resumen"><b>En resumen.</b> {frase} <span class="evi">Las personas y los expertos son simulados: dicen dónde falla, no cuánto se va a vender.</span></p>
 <h3 class="h-port">Qué hemos hecho</h3>{cifras}
 <div class="regla"><div class="cab"><b>La nota de la campaña: {g} sobre 100</b><span class="evi">El 0 es una campaña malísima y el 100 una buenísima, las dos inventadas para comparar. {rep}</span></div>{regla}</div>
 <h3 class="h-port">Qué ha salido en cada parte</h3>{tiles}
-<p class="pie" style="margin-top:2mm">{sup} · <b>{firma}</b></p>
 </section>""".format(fecha=e(_fecha(m["hecho"])), titulo=e(titulo), sub=e(h.get("subtitulo", "")), semaforo=bloque_semaforo(d),
                      g=_n(d["global"]) if d["global"] is not None else "—",
                      rep=("Al repetir la prueba, salió %s: el resultado es estable." % _n(d["global_rep"])) if d["global_rep"] is not None else "",
@@ -1406,6 +1486,11 @@ def render_informe(d):
     if d.get("antes_despues"):
         P.append("""<section class="pag" style="break-before:page"><div class="ceja">9 · Antes y después</div><h2>Qué pasa si se aplican los cambios</h2>
 {b}</section>""".format(b=bloque_antes_despues(d, pdf=True)))
+
+    # Parte 2 · El producto
+    if d.get("parte2"):
+        P.append("""<section class="pag" style="break-before:page"><div class="ceja">Parte 2 · El producto</div><h2>¿Y el producto? Lo hemos probado con dos públicos distintos</h2>
+{b}</section>""".format(b=bloque_parte2(d, pdf=True)))
 
     # 10 · El texto para la IA
     if d.get("prompt"):
