@@ -1181,7 +1181,7 @@ blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.pa
 .cambios li{padding:3.5mm 4mm 3mm 13mm}.cambios li::before{left:3.5mm;top:3.5mm;width:7mm;height:7mm;font-size:10pt}
 .pie,.firma{font-size:8.3pt}.ceja{font-size:8pt}.chip,.sol{font-size:7.5pt}
 table.esc{font-size:9pt;min-width:0}
-.cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8.2pt;margin:.15em 0}.metodo li{margin:.2em 0}
+.cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8pt;margin:.1em 0}.metodo li{margin:.1em 0;font-size:9pt}.metodo+h3,ul.metodo+h3{margin-top:3.5mm}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
@@ -1304,7 +1304,7 @@ def render_informe(d):
 
     # 9 · Método
     P.append("""<section class="pag"><div class="ceja">10 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
-<ol class="metodo">
+<ol class="metodo">{base}
 <li><b>Las fichas.</b> {n} compradores simulados con su tipo de negocio, sus ingresos, su forma de decidir y una duda de partida. Con la misma semilla salen las mismas fichas, así que se pueden comparar versiones.</li>
 <li><b>La campaña, literal.</b> Se enseña con sus propios textos. Lo que la campaña aún no tiene se escribe a partir del plan y se marca «por probar».</li>
 <li><b>Respuesta libre.</b> Cada comprador escribe con sus palabras qué haría en cada paso, sin escala y sin ver a los demás.</li>
@@ -1319,7 +1319,7 @@ def render_informe(d):
 <li>No es asesoramiento financiero, legal ni fiscal.</li></ul>
 <h3>De dónde salen las medias del mercado</h3>{fuentes}
 <h3>Qué significa cada etiqueta</h3><p class="etiquetas">{tipos}</p>
-<p class="pie" style="margin-top:3mm">Ronda {ronda}{rep} · instrumento {ins} · <b>{firma}</b> · {contacto}</p></section>""".format(
+<p class="pie" style="margin-top:3mm">Ronda {ronda}{rep} · instrumento {ins} · <b>{firma}</b> · {contacto}</p></section>""".format(base=('<li><b>Sobre qué se ha hecho.</b> %s</li>' % e(d["hallazgos"]["base"]) if d["hallazgos"].get("base") else ""), 
         n=n, fuentes=fuentes_medias(d), tipos=" ".join("%s %s" % (chip(k), e(v[1])) for k, v in TIPOS.items()),
         ronda=e(m["ronda"]), rep=(" (repetición: %s)" % e(m["repeticion"])) if m["repeticion"] else "", ins=e(m["instrumento"] or ""),
         firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
