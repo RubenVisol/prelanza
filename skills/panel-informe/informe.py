@@ -164,6 +164,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
     pos, neg = _resultados(positivo), _resultados(negativo)
     med = _medias(medias)
     hall = _json(os.path.join(d, "hallazgos.json"), {}) or {}
+    mercado = _json(os.path.join(d, "mercado.json"))
     campana = res.get("campana") or {}
     moneda = campana.get("moneda", "€")
     n = res["respondieron"]
@@ -263,6 +264,11 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         if tprecio and tprecio.get("libres"):
             det += "; %d de %d lo sacan solos" % (tprecio["libres_nombran"], tprecio["libres"])
         tiles.append({"clave": "precio", "titulo": "El precio", "color": "rojo", "num": None, "num_txt": "Sin precio", "detalle": det, "solidez": "probable"})
+    if mercado and mercado.get("temas"):
+        top = mercado["temas"][0]
+        tiles.append({"clave": "mercado", "titulo": "El mercado", "color": "ambar", "num": None, "num_txt": "Hay hueco",
+                      "detalle": "%d quejas reales de %d competidores: soporte, precio claro y una app que funcione. La campaña aún no lo usa"
+                      % (mercado.get("n_total", 0), len(mercado.get("por_producto") or {})), "solidez": "firme"})
     if eco and eco.get("cuadra") is not None:
         conv = eco.get("conversion_implicita")
         det = ("Cabe en el presupuesto" if eco["cuadra"] else
@@ -290,6 +296,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         "pasos": pasos, "fiabilidad": fiab, "economia": eco, "escenarios": escenarios, "medias": med,
         "temas": temas, "temperatura": res.get("temperatura"), "canales": res.get("canales"), "opciones": res.get("opciones"),
         "precio_max": res.get("precio_max"), "compradores": res.get("compradores", []), "campana": campana,
+        "mercado": mercado,
     }
     datos["prompt"] = prompt_correccion(datos)
     return datos
@@ -504,7 +511,8 @@ def lista_cambios(d):
     for c in cs:
         out.append('<li><div class="cab"><b>%s</b><span class="chips">%s%s</span></div><p>%s</p><p class="evi"><b>Lo que se ha visto.</b> %s</p>%s</li>'
                    % (e(c["titulo"]), chip_solidez(c.get("solidez", "probable")), chip(c.get("tipo", "simulado")), e(c.get("por_que", "")),
-                      e(c.get("evidencia", "")), ('<p class="gana"><b>Qué se gana.</b> %s</p>' % e(c["gana"])) if c.get("gana") else ""))
+                      e(c.get("evidencia", "")) + (('</p><p class="evi"><b>En el mercado.</b> %s' % e(c["mercado"])) if c.get("mercado") else ""),
+                      ('<p class="gana"><b>Qué se gana.</b> %s</p>' % e(c["gana"])) if c.get("gana") else ""))
     return '<ol class="cambios">' + "".join(out) + "</ol>"
 
 
@@ -534,6 +542,54 @@ def bloque_paso(p, n, citas_max=2):
     return ('<div class="paso"><div class="cab"><h4>%s%s</h4><span class="luz-txt t-%s">%s %s</span></div>'
             '<p class="evi">%d de %d dicen sí o probablemente sí. Los que no, por qué: %s.</p>%s</div>'
             % (e(p["nombre"]), sup, p["color"], ICONO[p["color"]], ("%s/100" % _n(p["indice"])) if p["indice"] is not None else "", p["si"], n, e(mot), citas))
+
+
+def g_quejas(d, ancho=600, etiqueta=250, clave="temas"):
+    m = d.get("mercado") or {}
+    ts = m.get(clave) or []
+    if not ts:
+        return ""
+    mx = max(t["pct"] for t in ts)
+    alto, y0, zona = 30, 4, ancho - etiqueta - 70
+    out = []
+    for i, t in enumerate(ts):
+        y = y0 + i * alto
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 15, e(t["tema"])))
+        out.append('<line class="eje" x1="%d" y1="%d" x2="%d" y2="%d"/>' % (etiqueta, y, etiqueta, y + 22))
+        out.append(_barra(etiqueta, y + 3, zona * t["pct"] / mx, 16, "s1", "%s: %d reseñas (%s %%)" % (t["tema"], t["n"], _n(100 * t["pct"]))))
+        out.append('<text class="t-val" x="%.1f" y="%d">%s %%</text>' % (etiqueta + zona * t["pct"] / mx + 8, y + 16, _n(100 * t["pct"])))
+    return _svg(ancho, y0 + len(ts) * alto, "".join(out), "De qué se queja la gente de la competencia")
+
+
+def tabla_competidores(d):
+    m = d.get("mercado") or {}
+    cs = m.get("competidores") or []
+    if not cs:
+        return ""
+    val = {v["producto"].split(" (")[0]: v for v in m.get("valoraciones", [])}
+    f = []
+    for c in cs:
+        v = val.get(c["producto"].split(" (")[0]) or {}
+        f.append('<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td class="n">%s</td><td class="evi">%s %s <a href="%s" target="_blank" rel="noopener">fuente</a></td></tr>' % (
+            e(c["producto"]), e(c["precio"]), e(c["prueba"]), e(" / ".join(x for x in (v.get("trustpilot"), v.get("google_play")) if x and x != "—") or "—"),
+            e(c.get("nota", "")), chip(c.get("tipo", "dato")) if c.get("tipo") != "dato" else "", e(c["url"])))
+    return ('<div class="gw"><table class="esc comp-t"><thead><tr><th>Producto</th><th>Precio</th><th>Prueba</th><th>Nota (Trustpilot / Google Play)</th><th>A tener en cuenta</th></tr></thead><tbody>%s</tbody></table></div>' % "".join(f))
+
+
+def bloque_huecos(d):
+    m = d.get("mercado") or {}
+    hs = m.get("huecos") or []
+    if not hs:
+        return ""
+    return '<div class="huecos">' + "".join('<div class="hueco"><b>%s</b><p>%s</p><p class="evi"><b>CRMe.</b> %s</p></div>' % (e(h["hueco"]), e(h["por_que"]), e(h["crme"])) for h in hs) + "</div>"
+
+
+def bloque_citas_mercado(d):
+    m = d.get("mercado") or {}
+    cs = m.get("citas") or []
+    if not cs:
+        return ""
+    return "".join('<blockquote class="cm">«%s»<cite>%s · <a href="%s" target="_blank" rel="noopener">reseña</a></cite></blockquote>' % (e(c["texto"]), e(c["producto"]), e(c["url"])) for c in cs)
 
 
 def tabla_escenarios(d):
@@ -649,7 +705,7 @@ p{margin:.5em 0}a{color:var(--acento)}
 .sem-ico{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;font-size:21px;color:#fff;flex:none}
 .sem-rojo .sem-ico{background:var(--rojo)}.sem-ambar .sem-ico{background:var(--ambar);color:#3a2a00}.sem-verde .sem-ico{background:var(--verde)}.sem-gris .sem-ico{background:var(--gris)}
 .sem-t{font-size:24px;font-weight:750;letter-spacing:-.015em}.sem-e{color:var(--tinta2)}
-.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{background:var(--sup);border:1px solid var(--linea);border-top:5px solid var(--gris);border-radius:12px;padding:12px 13px;display:flex;flex-direction:column;gap:4px}
 .tile.t-verde{border-top-color:var(--verde)}.tile.t-ambar{border-top-color:var(--ambar)}.tile.t-rojo{border-top-color:var(--rojo)}
 .tile-cab{display:flex;gap:7px;align-items:center;font-size:13.5px}
@@ -703,6 +759,8 @@ table.esc th{text-align:right;color:var(--tinta2);font-weight:650;font-size:12px
 table.esc th:first-child{text-align:left}table.esc td{padding:6px 8px;border-bottom:1px solid var(--linea)}table.esc td.n{text-align:right;font-variant-numeric:tabular-nums}
 table.esc tr.sep td{border:0;padding:3px}
 .metodo{padding-left:1.1em}.metodo li{margin:.35em 0}.fuentes li{font-size:13px}
+.huecos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hueco{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}.hueco p{margin:.35em 0;font-size:13.5px}
+blockquote.cm{border-left-color:var(--s1)}table.comp-t td{vertical-align:top;font-size:12.5px}table.comp-t th{text-align:left}table.comp-t td.n{text-align:left}
 .firma{display:flex;justify-content:space-between;gap:10px;align-items:flex-end;color:var(--tinta2);font-size:12.5px}
 .firma b{color:var(--tinta)}
 """
@@ -740,7 +798,7 @@ tr.det dl{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:4px 0
 .p1{background:var(--c1);color:#fff}.p2{background:#ec9c9c;color:#15171c}.p3{background:var(--c3);color:#15171c}.p4{background:var(--c4);color:#15171c}.p5{background:var(--c5);color:#fff}
 :root[data-theme="dark"] .p2{background:#8f4546;color:#fff}:root[data-theme="dark"] .p3,:root[data-theme="dark"] .p4{color:#fff}
 #tip{position:fixed;pointer-events:none;z-index:9;background:var(--tinta);color:var(--sup);font-size:12.5px;padding:6px 9px;border-radius:8px;max-width:300px;opacity:0;transition:opacity .08s}
-@media(max-width:860px){.c7,.c5,.c6,.c4,.c8{grid-column:span 12}.mesa{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:24px}.tarjeta{padding:16px 14px}.marco{padding:16px 12px 50px}.sem-t{font-size:20px}tr.det dl{grid-template-columns:1fr}}
+@media(max-width:860px){.huecos{grid-template-columns:1fr}.c7,.c5,.c6,.c4,.c8{grid-column:span 12}.mesa{grid-template-columns:1fr}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:24px}.tarjeta{padding:16px 14px}.marco{padding:16px 12px 50px}.sem-t{font-size:20px}tr.det dl{grid-template-columns:1fr}}
 """
 
 JS_COMUN = r"""
@@ -877,6 +935,19 @@ def texto_fiabilidad(d):
 
 
 # ── dashboard ───────────────────────────────────────────────────────────────────
+def bloque_mercado_dash(d):
+    m = d.get("mercado")
+    if not m:
+        return ""
+    return ('<h2 class="sec">El mercado</h2><p class="sec">%s</p>'
+            '<div class="rej"><section class="tarjeta c7"><h3>De qué se quejan, desde 2024</h3><p class="sub">%d reseñas con motivo. Toca las barras.</p>%s</section>'
+            '<section class="tarjeta c5"><h3>Con sus palabras</h3>%s<p class="evi" style="margin-top:10px">%s</p></section>'
+            '<section class="tarjeta c12"><h3>Los huecos que CRMe puede ocupar</h3><p class="sub">Lo que el mercado pide y la campaña todavía no dice.</p>%s</section>'
+            '<section class="tarjeta c12"><h3>Con quién se compara</h3><p class="sub">Precios publicados, sin IVA.</p>%s</section></div>'
+            % (e(m.get("metodo", "")), m.get("n_2024", 0), g_quejas(d, 600, 260), bloque_citas_mercado(d), e((m.get("elogios") or {}).get("texto", "")),
+               bloque_huecos(d), tabla_competidores(d)))
+
+
 def render_dashboard(d):
     h, m = d["hallazgos"] or {}, d["meta"]
     titulo = h.get("titulo") or "Panel de compradores"
@@ -928,6 +999,7 @@ def render_dashboard(d):
 <section class="tarjeta c12"><h3>Por qué se bajan, con sus palabras</h3><div class="pasos2">{pasos}</div></section></div>
 <h2 class="sec">Lo que sale solo y lo que no</h2><p class="sec">Algunas dudas se las pusimos nosotros en la ficha a parte de los compradores. Solo cuenta como hallazgo lo que nombran los que no la traían.</p>
 <div class="rej"><section class="tarjeta c7"><h3>Temas que nombran los que no los traían</h3>{gtemas}</section><section class="tarjeta c5"><h3>Lo que no damos como hallazgo</h3>{descartes}</section></div>
+{mercado}
 <h2 class="sec">Las cuentas</h2><p class="sec">Tres escenarios con la misma fórmula que la mesa de mezclas.</p>
 <div class="rej"><section class="tarjeta c6">{gesc}</section><section class="tarjeta c6">{tesc}</section></div>
 <h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice cómo de sólido es y de dónde sale.</p>{cambios}
@@ -943,7 +1015,7 @@ def render_dashboard(d):
         semaforo=bloque_semaforo(d), n=m["n"], rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
         regla=g_regla(d, 760), tiles=bloque_tiles(d), cifras=cifras(d), mesa=mesa, sup=sup, gcontroles=g_controles(d, 600), fiab=fiab,
         gembudo=g_embudo(d, 900, 200), pasos=pasos_html, gtemas=g_temas(d, 600), descartes=lista_descartados(d) or '<p class="evi">Nada descartado.</p>',
-        gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
+        mercado=bloque_mercado_dash(d), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
         prompt=bloque_prompt(d), fuentes=fuentes_medias(d), ronda=e(m["ronda"]), fecha=e(_fecha(m["hecho"])),
         firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", "")), datos=datos_js, js1=JS_COMUN, js2=JS_FADERS, js3=JS_TABLA)
 
@@ -959,7 +1031,8 @@ h3{font-size:11pt;margin:5mm 0 2mm}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.dos>div{min-width:0}
 .tarjeta,.cifra,.tile,.cambios li,.test,.semaforo,.paso,.avisos li,.caja{break-inside:avoid}
 .semaforo{padding:3.5mm 5mm;margin:0 0 3mm}.sem-ico{width:12mm;height:12mm;font-size:15pt}.sem-t{font-size:17pt}
-.tiles{gap:2.5mm}.tile{padding:3mm;border-top-width:4px}.tile-num{font-size:17pt}.tile-det{font-size:8.6pt}.tile-cab{font-size:9.6pt}
+.tiles{gap:2mm}.tile{padding:2.2mm 2.8mm;border-top-width:4px;gap:1mm}.tile-num{font-size:15pt}.tile-det{font-size:8.2pt;line-height:1.32}.tile-cab{font-size:9.4pt}
+.huecos{gap:2.5mm}.hueco{padding:2.5mm 3mm}.hueco p{font-size:8.8pt;line-height:1.38}table.comp-t td{font-size:8.4pt;padding:4px 6px}blockquote.cm{font-size:8.6pt}
 .cifras{grid-template-columns:repeat(3,1fr);gap:2.5mm;margin-top:3mm}.cifra{padding:3mm}.cifra .num{font-size:15pt}.cifra .que{font-size:8.8pt;margin:1.5mm 0 2mm}
 .caja{border:1px solid var(--linea);border-radius:10px;padding:4mm}
 .regla{border:1px solid var(--linea);border-radius:10px;padding:2.5mm 4mm 0;margin:0 0 3mm}.regla .cab b{font-size:10pt}
@@ -969,7 +1042,7 @@ blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.pa
 .cambios li{padding:3.5mm 4mm 3mm 13mm}.cambios li::before{left:3.5mm;top:3.5mm;width:7mm;height:7mm;font-size:10pt}
 .pie,.firma{font-size:8.3pt}.ceja{font-size:8pt}.chip,.sol{font-size:7.5pt}
 table.esc{font-size:9pt;min-width:0}
-.cambios li p{font-size:9.2pt;margin:.3em 0}.cambios{gap:2.5mm}.fuentes li{font-size:8.2pt;margin:.15em 0}.metodo li{margin:.2em 0}
+.cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8.2pt;margin:.15em 0}.metodo li{margin:.2em 0}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
@@ -992,7 +1065,7 @@ def render_informe(d):
 </section>""".format(fecha=e(_fecha(m["hecho"])), titulo=e(titulo), sub=e(h.get("subtitulo", "")), semaforo=bloque_semaforo(d),
                      g=_n(d["global"]) if d["global"] is not None else "—",
                      rep=(" · la línea gris es la misma campaña repetida (%s)" % _n(d["global_rep"])) if d["global_rep"] is not None else "",
-                     regla=g_regla(d, 700), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")), n=n,
+                     regla=g_regla(d, 900), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")), n=n,
                      sup=("; %d pasos escritos por nosotros, marcados «por probar»" % len(m["supuestos"])) if m["supuestos"] else "",
                      firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
 
@@ -1028,6 +1101,22 @@ def render_informe(d):
         opciones=e(", ".join("%s %d" % (k, v) for k, v in sorted((d["opciones"] or {}).items(), key=lambda x: -x[1]))),
         pm=e("%s %s" % (_n((d["precio_max"] or {}).get("mediana")), m["moneda"]))))
 
+    # El mercado
+    if d.get("mercado"):
+        mk = d["mercado"]
+        P.append("""<section class="pag"><div class="ceja">4 · El mercado</div><h2>Lo que la gente odia de la competencia</h2>
+<p class="ent">{metodo} Desde 2024, {n} quejas con motivo.</p>
+<div class="caja">{g}</div>
+<p class="pie">En Trustpilot, donde escriben clientes que pagan, la queja nº 1 es el soporte ({s}). En Google Play pesan más los fallos de la app.</p>
+<h3>Los huecos que CRMe puede ocupar</h3>{h}
+<p style="margin-top:3mm">{el}</p></section>
+<section class="pag"><div class="ceja">4 · El mercado</div><h2>Con quién se compara CRMe</h2>
+<p class="ent">Precios publicados y periodos de prueba de los programas que un autónomo o una pyme española mira antes de elegir. Sin IVA.</p>
+{t}<h3>Con sus palabras</h3>{c}</section>""".format(
+            metodo=e(mk.get("metodo", "")), n=mk.get("n_2024", 0), g=g_quejas(d, 820, 300),
+            s=e(next(("%s %% de sus quejas" % _n(100 * t["pct"]) for t in mk.get("temas_trustpilot", []) if t["clave"] == "S"), "—")),
+            h=bloque_huecos(d), el=e((mk.get("elogios") or {}).get("texto", "")), t=tabla_competidores(d), c=bloque_citas_mercado(d)))
+
     # 5 · Las cuentas
     if d["economia"]:
         eco = d["economia"]
@@ -1038,31 +1127,30 @@ def render_informe(d):
                 _n(eco["objetivo"]), _n(eco["anuncios"]), m["moneda"], _n(eco["impresiones"]), _n(100 * eco["ctr"], 1), _n(eco["clics"]),
                 _n(100 * eco["conversion_implicita"]), _n(next(p["media"] for p in d["medias"]["parametros"] if p["clave"] == "conversion"), 1),
                 _n(d["escenarios"][1]["r"]["registros"]), _n(d["escenarios"][1]["r"]["cpl"], 2), m["moneda"])
-        P.append("""<section class="pag"><div class="ceja">4 · Las cuentas</div><h2>Lo que promete el plan y lo que da el presupuesto</h2>
+        P.append("""<section class="pag"><div class="ceja">5 · Las cuentas</div><h2>Lo que promete el plan y lo que da el presupuesto</h2>
 <p class="ent">Aritmética con las cifras de la campaña y con medias publicadas. No sale del panel. En el dashboard hay una mesa de mezclas para mover cada valor y ver el resultado al momento.</p>
 {txt}<div class="caja">{gesc}</div><h3>Los tres escenarios, cifra a cifra</h3>{tesc}
 <p class="pie">«Contestan» y «aceptan la demostración» no tienen una media publicada fiable para leads de una lista de espera: son supuestos (30 % y 40 %) que el test real sustituye por datos. El coste por cliente solo cuenta los anuncios. Fuentes de las medias en la última página.</p></section>""".format(
             txt=txt, gesc=g_escenarios(d, 680, 260), tesc=tabla_escenarios(d)))
 
     # 6 · Qué cambiar
-    P.append("""<section class="pag"><div class="ceja">5 · Qué cambiar</div><h2>Los cambios, por orden de importancia</h2>
+    P.append("""<section><div class="ceja">6 · Qué cambiar</div><h2>Los cambios, por orden de importancia</h2>
 <p class="ent">Cada cambio dice cómo de sólido es, de dónde sale y qué se gana. Todos están en el prompt del final, listos para pegar en la IA con la que se hizo la campaña.</p>
 {c}</section>""".format(c=lista_cambios(d)))
 
     # 7 · Antes de gastar
-    P.append("""<section class="pag"><div class="ceja">6 · Antes de gastar</div><h2>Avisos y la prueba con dinero real</h2>
+    P.append("""<section class="pag" style="margin-top:6mm"><div class="ceja">7 · Antes de gastar</div><h2>Avisos y la prueba con dinero real</h2>
 <p class="ent">Lo que conviene saber antes de publicar, y la forma más barata de confirmar o tumbar este informe con gente de verdad.</p>
-{av}<h3>La prueba</h3>{test}{sig}</section>""".format(av=lista_avisos(d), test=bloque_test(d),
-                                                         sig=("<p style='margin-top:4mm'><b>Siguiente paso.</b> %s</p>" % e(h["siguiente"])) if h.get("siguiente") else ""))
+{av}<h3>La prueba</h3>{test}</section>""".format(av=lista_avisos(d), test=bloque_test(d)))
 
     # 8 · El prompt
     if d.get("prompt"):
-        P.append("""<section class="pag"><div class="ceja">7 · Para pegar en tu IA</div><h2>El prompt para corregirlo</h2>
+        P.append("""<section class="pag"><div class="ceja">8 · Para pegar en tu IA</div><h2>El prompt para corregirlo</h2>
 <p class="ent">Copia este texto en la IA con la que hiciste la campaña (ChatGPT, Claude o la que uses). Primero te hará las preguntas que solo puedes contestar tú; después corregirá los textos y te los devolverá ordenados para evaluarlos otra vez con los mismos compradores.</p>
 {p}</section>""".format(p=bloque_prompt(d, boton=False)))
 
     # 9 · Método
-    P.append("""<section class="pag"><div class="ceja">8 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
+    P.append("""<section class="pag"><div class="ceja">9 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
 <ol class="metodo">
 <li><b>Las fichas.</b> {n} compradores simulados con su tipo de negocio, sus ingresos, su forma de decidir y una duda de partida. Con la misma semilla salen las mismas fichas, así que se pueden comparar versiones.</li>
 <li><b>La campaña, literal.</b> Se enseña con sus propios textos. Lo que la campaña aún no tiene se escribe a partir del plan y se marca «por probar».</li>

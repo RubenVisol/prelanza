@@ -1,0 +1,353 @@
+{
+ "fecha": "2026-12-07",
+ "metodo": "Reseñas de 1 a 3 estrellas de ocho programas de facturación y gestión para autónomos y pymes en España: Google Play (las 100–150 más recientes de cada app) y Trustpilot (la primera página de cada empresa). Cada reseña se ha leído y etiquetado a mano con uno o varios motivos. Una reseña puede tener más de un motivo.",
+ "n_total": 253,
+ "n_2024": 143,
+ "temas": [
+  {
+   "clave": "F",
+   "tema": "Fallos, lentitud y caídas",
+   "n": 64,
+   "pct": 0.44755244755244755
+  },
+  {
+   "clave": "U",
+   "tema": "Le faltan funciones o la app es peor que la web",
+   "n": 33,
+   "pct": 0.23076923076923078
+  },
+  {
+   "clave": "S",
+   "tema": "Soporte lento, inexistente o solo un bot",
+   "n": 23,
+   "pct": 0.16083916083916083
+  },
+  {
+   "clave": "A",
+   "tema": "No puede entrar o registrarse",
+   "n": 21,
+   "pct": 0.14685314685314685
+  },
+  {
+   "clave": "P",
+   "tema": "Caro, sube de precio o cobra por todo",
+   "n": 18,
+   "pct": 0.1258741258741259
+  },
+  {
+   "clave": "C",
+   "tema": "Cobros sorpresa, renovación o baja difícil",
+   "n": 15,
+   "pct": 0.1048951048951049
+  },
+  {
+   "clave": "T",
+   "tema": "Desconfianza: engaño, Kit Digital, seguridad",
+   "n": 11,
+   "pct": 0.07692307692307693
+  },
+  {
+   "clave": "D",
+   "tema": "Bancos, importar o migrar datos",
+   "n": 4,
+   "pct": 0.027972027972027972
+  },
+  {
+   "clave": "M",
+   "tema": "Llamadas comerciales insistentes",
+   "n": 3,
+   "pct": 0.02097902097902098
+  },
+  {
+   "clave": "X",
+   "tema": "Errores con impuestos",
+   "n": 3,
+   "pct": 0.02097902097902098
+  }
+ ],
+ "temas_trustpilot": [
+  {
+   "clave": "S",
+   "tema": "Soporte lento, inexistente o solo un bot",
+   "n": 16,
+   "pct": 0.48484848484848486
+  },
+  {
+   "clave": "F",
+   "tema": "Fallos, lentitud y caídas",
+   "n": 11,
+   "pct": 0.3333333333333333
+  },
+  {
+   "clave": "P",
+   "tema": "Caro, sube de precio o cobra por todo",
+   "n": 9,
+   "pct": 0.2727272727272727
+  },
+  {
+   "clave": "U",
+   "tema": "Le faltan funciones o la app es peor que la web",
+   "n": 6,
+   "pct": 0.18181818181818182
+  },
+  {
+   "clave": "C",
+   "tema": "Cobros sorpresa, renovación o baja difícil",
+   "n": 5,
+   "pct": 0.15151515151515152
+  },
+  {
+   "clave": "T",
+   "tema": "Desconfianza: engaño, Kit Digital, seguridad",
+   "n": 5,
+   "pct": 0.15151515151515152
+  },
+  {
+   "clave": "D",
+   "tema": "Bancos, importar o migrar datos",
+   "n": 4,
+   "pct": 0.12121212121212122
+  },
+  {
+   "clave": "A",
+   "tema": "No puede entrar o registrarse",
+   "n": 1,
+   "pct": 0.030303030303030304
+  },
+  {
+   "clave": "M",
+   "tema": "Llamadas comerciales insistentes",
+   "n": 1,
+   "pct": 0.030303030303030304
+  },
+  {
+   "clave": "X",
+   "tema": "Errores con impuestos",
+   "n": 1,
+   "pct": 0.030303030303030304
+  }
+ ],
+ "temas_google_play": [
+  {
+   "clave": "F",
+   "tema": "Fallos, lentitud y caídas",
+   "n": 54,
+   "pct": 0.4864864864864865
+  },
+  {
+   "clave": "U",
+   "tema": "Le faltan funciones o la app es peor que la web",
+   "n": 27,
+   "pct": 0.24324324324324326
+  },
+  {
+   "clave": "A",
+   "tema": "No puede entrar o registrarse",
+   "n": 20,
+   "pct": 0.18018018018018017
+  },
+  {
+   "clave": "C",
+   "tema": "Cobros sorpresa, renovación o baja difícil",
+   "n": 10,
+   "pct": 0.09009009009009009
+  },
+  {
+   "clave": "P",
+   "tema": "Caro, sube de precio o cobra por todo",
+   "n": 9,
+   "pct": 0.08108108108108109
+  },
+  {
+   "clave": "S",
+   "tema": "Soporte lento, inexistente o solo un bot",
+   "n": 7,
+   "pct": 0.06306306306306306
+  },
+  {
+   "clave": "T",
+   "tema": "Desconfianza: engaño, Kit Digital, seguridad",
+   "n": 6,
+   "pct": 0.05405405405405406
+  },
+  {
+   "clave": "M",
+   "tema": "Llamadas comerciales insistentes",
+   "n": 2,
+   "pct": 0.018018018018018018
+  },
+  {
+   "clave": "X",
+   "tema": "Errores con impuestos",
+   "n": 2,
+   "pct": 0.018018018018018018
+  }
+ ],
+ "por_producto": {
+  "Holded": 66,
+  "Contasimple": 59,
+  "STEL Order": 13,
+  "Billin (TS Facturas)": 35,
+  "Quipu": 25,
+  "Anfix": 35,
+  "taclia": 10,
+  "FacturaDirecta": 10
+ },
+ "valoraciones": [
+  {
+   "producto": "Holded",
+   "trustpilot": "4,2 (2.466 reseñas)",
+   "google_play": "4,6"
+  },
+  {
+   "producto": "Quipu",
+   "trustpilot": "4,3 (311)",
+   "google_play": "3,4"
+  },
+  {
+   "producto": "TS Facturas (Billin)",
+   "trustpilot": "3,7 (89)",
+   "google_play": "4,1"
+  },
+  {
+   "producto": "Contasimple",
+   "trustpilot": "3,5 (137)",
+   "google_play": "3,5"
+  },
+  {
+   "producto": "Anfix",
+   "trustpilot": "4,5 (60)",
+   "google_play": "3,0"
+  },
+  {
+   "producto": "STEL Order",
+   "trustpilot": "4,7 (36)",
+   "google_play": "4,5"
+  },
+  {
+   "producto": "FacturaDirecta",
+   "trustpilot": "—",
+   "google_play": "4,2"
+  },
+  {
+   "producto": "taclia",
+   "trustpilot": "—",
+   "google_play": "3,5"
+  }
+ ],
+ "competidores": [
+  {
+   "producto": "Holded",
+   "precio": "Desde 15 €/mes (plan Plus); Básico 29 €",
+   "prueba": "14 días sin tarjeta",
+   "nota": "50 % de descuento los 3 primeros meses; soporte prioritario solo en los planes altos; usuario extra 12 €/mes",
+   "tipo": "dato",
+   "url": "https://www.holded.com/es/precios"
+  },
+  {
+   "producto": "Quipu (TeamSystem)",
+   "precio": "Desde 8,5 €/mes con pago anual (17 € mes a mes)",
+   "prueba": "Sí, sin tarjeta",
+   "nota": "En el plan Starter el soporte es solo por email",
+   "tipo": "dato",
+   "url": "https://getquipu.com/es/plan-de-precios.html"
+  },
+  {
+   "producto": "TS Facturas (antes Billin)",
+   "precio": "Desde 6,6 €/mes anual (8 € mes a mes); Pro 12,5 €",
+   "prueba": "30 días sin tarjeta",
+   "nota": "El plan Básico limita a 5 clientes",
+   "tipo": "dato",
+   "url": "https://billin.net/precios"
+  },
+  {
+   "producto": "Contasimple",
+   "precio": "Gratis hasta 50 registros al año; Profesional desde unos 11–13 €/mes",
+   "prueba": "30 días del plan alto sin tarjeta",
+   "nota": "Las fuentes no coinciden en el precio exacto del plan Profesional",
+   "tipo": "dato",
+   "url": "https://getrenn.com/es/blog/contasimple-opiniones"
+  },
+  {
+   "producto": "Anfix",
+   "precio": "De 4,99 a 83,33 €/mes con pago anual (5,99–99,99 € mes a mes)",
+   "prueba": "15 días",
+   "nota": "El precio de entrada más bajo del grupo",
+   "tipo": "dato",
+   "url": "https://copilotgestoria.com/blog/anfix-precios-opiniones-2026-gestorias-alternativas"
+  },
+  {
+   "producto": "FacturaDirecta",
+   "precio": "Gratis hasta 100 facturas al año; desde 12 €/mes",
+   "prueba": "Plan gratis",
+   "nota": "",
+   "tipo": "dato",
+   "url": "https://bankinggeek.com/?p=33579"
+  },
+  {
+   "producto": "STEL Order",
+   "precio": "No lo hemos podido leer en su web",
+   "prueba": "Sí",
+   "nota": "Los planes anuales y bienales se renuevan solos y no devuelven la parte no usada; un usuario cita 60 €/mes más 27 € por usuario",
+   "tipo": "sin-verificar",
+   "url": "https://hackceleration.com/es/labs/cambiar/stel-order"
+  },
+  {
+   "producto": "CRM genéricos (Freshsales, monday, Zoho, Pipedrive, HubSpot)",
+   "precio": "De 9 a 20 € por usuario y mes en el plan de entrada",
+   "prueba": "Sí",
+   "nota": "No traen facturación española ni Verifactu de serie",
+   "tipo": "dato",
+   "url": "https://clientify.com/blog/crm/precio-de-un-crm"
+  }
+ ],
+ "elogios": {
+  "texto": "En las reseñas positivas, lo que más se repite no es una función: es una persona. En Contasimple, 11 de las 12 reseñas de 4 y 5 estrellas de la primera página de Trustpilot hablan del soporte y 9 nombran a la misma agente. En Anfix, 13 de 17.",
+  "tipo": "dato",
+  "url": "https://www.trustpilot.com/review/www.contasimple.com"
+ },
+ "huecos": [
+  {
+   "hueco": "Soporte humano, rápido y con nombre",
+   "por_que": "Es la queja más dañina en Trustpilot y lo que más se elogia cuando existe. Holded empuja a un asistente de IA y deja el soporte prioritario para los planes caros.",
+   "crme": "La campaña no lo dice. Si CRMe lo tiene, es su argumento más fuerte frente a Holded."
+  },
+  {
+   "hueco": "Precio claro y sin sorpresas",
+   "por_que": "Cobros tras la prueba, renovaciones automáticas, subidas de precio y funciones que obligan a subir de plan: juntos, 1 de cada 5 quejas desde 2024 (29 de 143), y 13 de las 33 de Trustpilot.",
+   "crme": "«Pagas solo los módulos que usas» responde justo a eso, pero sin una cifra visible no se lo cree nadie."
+  },
+  {
+   "hueco": "Que funcione de verdad en el móvil",
+   "por_que": "Casi la mitad de las quejas son fallos, lentitud o una app peor que la web.",
+   "crme": "El anuncio enseña el móvil. Hay que poder demostrarlo en un vídeo real de la app."
+  },
+  {
+   "hueco": "Nada de llamadas comerciales insistentes",
+   "por_que": "Aparecen en Billin, Anfix y STEL Order, y con Kit Digital de por medio generan las reseñas de «estafa».",
+   "crme": "El plan de closers por WhatsApp y videollamada puede caer en esta trampa: mejor que el lead pida la llamada."
+  }
+ ],
+ "citas": [
+  {
+   "producto": "Holded",
+   "texto": "impossible to talk to a real person",
+   "url": "https://www.trustpilot.com/reviews/690c85f3c3bd5399a98cc1ee"
+  },
+  {
+   "producto": "Contasimple",
+   "texto": "continuaron realizándose cobros automáticos que no detecté a tiempo",
+   "url": "https://www.trustpilot.com/reviews/6a0f19f37680a6a95780ef51"
+  },
+  {
+   "producto": "TS Facturas (Billin)",
+   "texto": "Acoso comercial en toda regla",
+   "url": "https://play.google.com/store/apps/details?id=net.billin.app"
+  },
+  {
+   "producto": "Holded",
+   "texto": "Any features that look like they would save you any time are always on the next paid tier up",
+   "url": "https://www.trustpilot.com/reviews/68fa0f856d4a136f1e3cdc03"
+  }
+ ]
+}
