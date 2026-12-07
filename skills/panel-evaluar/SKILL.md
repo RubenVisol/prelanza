@@ -19,6 +19,23 @@ del proyecto.
 
 Lo que escribió el usuario después de `/panel-evaluar`: `$ARGUMENTS`
 
+## Cliente nuevo: arranca desde una plantilla
+
+Si es un cliente nuevo, empieza aquí. Hay cuatro tipos (`python3 "${CLAUDE_SKILL_DIR}/nuevo.py" tipos`):
+lista de espera de software, curso o infoproducto, negocio local y servicio B2B.
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/nuevo.py" crear --tipo infoproducto-curso --dir panel
+# rellenar cada «RELLENAR» con lo que diga el cliente (plantillas/formulario.md es lo que se le pide)
+python3 "${CLAUDE_SKILL_DIR}/nuevo.py" comprobar --dir panel
+```
+
+`comprobar` no deja empezar con huecos y **avisa si el público de la campaña no es el de quien
+de verdad usa o compraría el producto**. Ese aviso se habla con el cliente antes de gastar nada:
+el panel simula al público que le das, así que si el público está mal, todo el informe responde
+a la pregunta equivocada (pasó en el piloto de CRMe). Si hay dos públicos posibles, se pasa la
+oferta por los dos paneles y se comparan.
+
 ## Antes de empezar: la oferta
 
 Escribe `panel/oferta.md` con lo que te haya contado:

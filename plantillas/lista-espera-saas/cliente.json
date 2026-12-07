@@ -1,0 +1,76 @@
+{
+ "_tipo": "lista-espera-saas",
+ "_aviso": "Los pesos y los ingresos de cada segmento son supuestos hasta que el cliente los confirme. Sustituye cada RELLENAR.",
+ "negocio": "RELLENAR",
+ "objetivo": "RELLENAR",
+ "moneda": "€",
+ "etiqueta_ingresos": "Factura el negocio",
+ "edad": [
+  25,
+  60
+ ],
+ "compradores_libres": 0.2,
+ "segmentos": [
+  {
+   "nombre": "Usuario individual o autónomo",
+   "peso": 0.33,
+   "ingresos": [
+    "RELLENAR",
+    "RELLENAR"
+   ]
+  },
+  {
+   "nombre": "Equipo pequeño (2-9 personas)",
+   "peso": 0.33,
+   "ingresos": [
+    "RELLENAR",
+    "RELLENAR"
+   ]
+  },
+  {
+   "nombre": "Empresa mediana (10-49)",
+   "peso": 0.33,
+   "ingresos": [
+    "RELLENAR",
+    "RELLENAR"
+   ]
+  }
+ ],
+ "comportamientos": [
+  {
+   "nombre": "Mira primero el precio",
+   "peso": 0.25,
+   "como": "Si no ve cuánto cuesta, cierra."
+  },
+  {
+   "nombre": "Lo deja para cuando tenga tiempo",
+   "peso": 0.2,
+   "como": "Le parece bien, guarda el enlace y no vuelve hasta que le aprieta algo."
+  },
+  {
+   "nombre": "Desconfía: ya le vendieron algo parecido",
+   "peso": 0.2,
+   "como": "Pide pruebas antes de dar un paso."
+  },
+  {
+   "nombre": "Lo consulta con alguien",
+   "peso": 0.2,
+   "como": "No decide solo: socio, pareja, jefe o gestoría."
+  },
+  {
+   "nombre": "Cree que puede hacerlo él",
+   "peso": 0.15,
+   "como": "Piensa que con una tarde y una herramienta gratis lo saca."
+  }
+ ],
+ "objeciones": [
+  {
+   "texto": "RELLENAR",
+   "fuente": "suposicion",
+   "peso": 1
+  }
+ ],
+ "contexto": [
+  "RELLENAR"
+ ]
+}

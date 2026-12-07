@@ -1,0 +1,22 @@
+{
+ "nombre": "RELLENAR",
+ "moneda": "€",
+ "periodo": "al mes",
+ "anuncio": "RELLENAR",
+ "pagina": "RELLENAR",
+ "seguimiento": "RELLENAR",
+ "oferta_final": "RELLENAR",
+ "precio": null,
+ "supuestos": [],
+ "presupuesto": {
+  "total": "RELLENAR",
+  "anuncios": "RELLENAR",
+  "objetivo_registros": "RELLENAR",
+  "cpl_objetivo": "RELLENAR"
+ },
+ "pasos": [
+  "clic",
+  "registro",
+  "pago"
+ ]
+}
