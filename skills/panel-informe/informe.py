@@ -895,6 +895,7 @@ table.esc th{text-align:right;color:var(--tinta2);font-weight:650;font-size:12px
 table.esc th:first-child{text-align:left}table.esc td{padding:6px 8px;border-bottom:1px solid var(--linea)}table.esc td.n{text-align:right;font-variant-numeric:tabular-nums}
 table.esc tr.sep td{border:0;padding:3px}
 .metodo{padding-left:1.1em}.metodo li{margin:.35em 0}.fuentes li{font-size:13px}
+.dentro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pieza{border:1px solid var(--linea);border-left:4px solid var(--acento);border-radius:10px;padding:10px 14px;background:var(--sup)}.pieza b{font-size:14.5px}.pieza p{margin:.3em 0 0;font-size:13px;color:var(--tinta2)}
 .huecos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hueco{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}.hueco p{margin:.35em 0;font-size:13.5px}
 blockquote.cm{border-left-color:var(--s1)}table.comp-t td{vertical-align:top;font-size:12.5px}table.comp-t th{text-align:left}table.comp-t td.n{text-align:left}
 .analistas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.analista{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}
@@ -1052,6 +1053,35 @@ def _tarjeta(clase, titulo, sub, cuerpo):
     return '<section class="tarjeta %s"><h3>%s</h3><p class="sub">%s</p>%s</section>' % (clase, e(titulo), e(sub), cuerpo)
 
 
+def bloque_dentro(d):
+    """Qué hay dentro de Prelanza: cada pieza que da solidez a los datos, con sus cifras reales de este informe."""
+    m, mk, an, f = d["meta"], d.get("mercado"), d.get("analistas"), d["fiabilidad"]
+    a = f.get("acuerdo") or {}
+    piezas = [("%d personas simuladas" % m["n"],
+               "Cada una con su negocio, sus ingresos y su forma de decidir. Contestan por separado, sin ver a las demás, y con sus palabras, no marcando casillas.")]
+    if a.get("exacto") is not None:
+        piezas.append(("Dos revisores a ciegas",
+                       "Puntúan cada respuesta sin saber de qué campaña es. En este informe, %s notas; coinciden en el %s %% de los casos." % (_n(a.get("items", 0)), _n(100 * a["exacto"]))))
+    if f["pasos"]:
+        piezas.append(("Campañas de prueba",
+                       "Una buenísima y una malísima, inventadas, que ven las mismas personas. Si no las distinguieran, el informe no valdría."))
+    if f["ruido"] is not None:
+        piezas.append(("La prueba, repetida", "Tu campaña se pasa dos veces. Lo que cambia por puro azar no se cuenta como hallazgo."))
+    piezas.append(("Detector de pistas falsas",
+                   "Separa lo que la gente saca por su cuenta de lo que le metimos nosotros de serie. Lo segundo no cuenta."))
+    if mk:
+        piezas.append(("%d opiniones reales" % mk.get("n_total", 0),
+                       "De clientes de %d programas de la competencia, leídas una a una, con sus precios y su enlace." % len(mk.get("por_producto") or {})))
+    if an and an.get("analistas"):
+        piezas.append(("%d expertos independientes" % len(an["analistas"]),
+                       "Anuncios, ventas, finanzas, producto y uno legal que audita promesas y riesgos. No ven lo que dijeron las personas; opinan tres veces cada uno."))
+    if d["economia"]:
+        piezas.append(("Cuentas con fuentes", "Tu presupuesto cruzado con números publicados del sector, cada uno con su enlace."))
+    piezas.append(("Una etiqueta en cada dato", "Dato comprobado, cuenta, simulación, suposición o sin comprobar: siempre sabes de dónde sale cada cosa."))
+    piezas.append(("El software, también revisado", "Más de 80 pruebas automáticas comprueban que las cuentas, los recuentos y el informe salen bien cada vez."))
+    return '<div class="dentro">' + "".join('<div class="pieza"><b>%s</b><p>%s</p></div>' % (e(t), e(x)) for t, x in piezas) + "</div>"
+
+
 def texto_fiabilidad(d):
     f, m = d["fiabilidad"], d["meta"]
     partes = []
@@ -1144,6 +1174,7 @@ def render_dashboard(d):
 <div style="margin-top:14px">{tiles}</div>
 <div style="margin-top:14px">{cifras}</div>
 {mesa}
+<h2 class="sec">Qué hay dentro de Prelanza</h2><p class="sec">10 herramientas que trabajan juntas: crean y entrevistan a las personas simuladas, leen la competencia, hacen de expertos y vigilan que los resultados sean fiables.</p>{dentro}
 <h2 class="sec">¿Nos podemos fiar?</h2><p class="sec">Antes de creernos lo que dicen las personas simuladas, comprobamos que saben distinguir una campaña buena de una mala.</p>
 <div class="rej"><section class="tarjeta c7"><h3>Tu campaña frente a las de prueba</h3><p class="sub">Nota media de cada paso, del 1 al 5.{sup}</p>{gcontroles}</section>
 <section class="tarjeta c5"><h3>Qué hemos comprobado</h3>{fiab}</section></div>
@@ -1166,7 +1197,7 @@ def render_dashboard(d):
 </div><div id="tip" role="tooltip"></div>
 <script type="application/json" id="datos">{datos}</script><script>{js1}</script><script>{js2}</script><script>{js3}</script></body></html>""".format(
         titulo=e(titulo), css=CSS, cssd=CSS_DASH, frase=e(h.get("en_una_frase") or h.get("subtitulo") or ""),
-        semaforo=bloque_semaforo(d), n=m["n"], rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
+        semaforo=bloque_semaforo(d), n=m["n"], dentro=bloque_dentro(d), rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
         regla=g_regla(d, 760), tiles=bloque_tiles(d), cifras=cifras(d), mesa=mesa, sup=sup, gcontroles=g_controles(d, 600), fiab=fiab,
         gembudo=g_embudo(d, 900, 200), pasos=pasos_html, gtemas=g_temas(d, 600), descartes=lista_descartados(d) or '<p class="evi">Nada descartado.</p>',
         mercado=bloque_mercado_dash(d), analistas=bloque_analistas_dash(d) + bloque_antes_despues_dash(d), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
@@ -1201,6 +1232,7 @@ blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.pa
 table.esc{font-size:9pt;min-width:0}
 .cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8pt;margin:.1em 0}.metodo li{margin:.1em 0;font-size:9pt}.metodo+h3,ul.metodo+h3{margin-top:3.5mm}
 .resumen{font-size:10.5pt;margin:0 0 2mm}.h-port{margin:3mm 0 1.5mm;font-size:10.5pt}
+.dentro{gap:3mm}.pieza{padding:3mm 4mm}.pieza b{font-size:10.5pt}.pieza p{font-size:9pt}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
@@ -1228,6 +1260,12 @@ def render_informe(d):
                      regla=g_regla(d, 900), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")),
                      sup=("Las personas y los expertos son simulados: dicen dónde falla la campaña, no cuánto se va a vender."),
                      firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
+
+    # Qué hay dentro
+    P.append("""<section class="pag"><div class="ceja">Qué hay dentro de Prelanza</div><h2>No es una pregunta a ChatGPT: es un sistema que se comprueba a sí mismo</h2>
+<p class="ent">Prelanza son 10 herramientas que trabajan juntas. Unas crean y entrevistan a las personas simuladas, otras leen la competencia, otras hacen de expertos y otras vigilan que los resultados sean fiables. Estas son las piezas que hay detrás de cada número de este informe.</p>
+{dentro}
+<p class="pie" style="margin-top:3mm">Lo que no hace ninguna pieza: decir cuánto vas a vender. Eso solo lo dice el dinero real, y por eso el informe propone una prueba barata antes de gastar.</p></section>""".format(dentro=bloque_dentro(d)))
 
     # 1 · Cómo funciona la prueba
     P.append("""<section class="pag"><div class="ceja">1 · Cómo funciona esta prueba</div><h2>Por qué te puedes fiar de estos números</h2>
