@@ -88,7 +88,14 @@ python3 "${CLAUDE_SKILL_DIR}/motor_api.py" clasificar --salida panel/clasificaci
 Validado en CRMe: los 20 compradores por la API frente a los mismos por asistentes,
 clasificados juntos a ciegas, no difieren en ningún paso más que el ruido de la repetición.
 Un informe de 100 compradores (campaña, repetición y dos controles: 400 respuestas y 2.000
-evaluaciones) costó 8,4 $.
+evaluaciones) costó 8,4 $. Una ronda más sobre esos controles (por ejemplo, el antes y después
+de una campaña corregida) cuesta unos 2,5 $.
+
+**Por lotes, a mitad de precio.** Añade `--lotes` a cualquiera de las dos órdenes: las
+peticiones van por la Message Batches API, cuestan la mitad y tardan de unos minutos a una hora
+(como mucho 24 h). Lo que falle dentro del lote se repite por la vía normal. Probado en CRMe con
+5 compradores: 142 segundos y 0,031 $. Úsalo cuando no haya prisa; con el cliente esperando,
+la vía normal tarda 1–2 minutos por ronda de 100.
 
 ## Paso 3: los controles (obligatorio antes de entregar)
 

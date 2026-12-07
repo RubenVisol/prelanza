@@ -250,6 +250,26 @@ class MotorApi(unittest.TestCase):
                 if v is not None:
                     os.environ[k] = v
 
+    def test_lote_cobra_la_mitad_y_salta_los_fallidos(self):
+        motor = cargar("panel-embudo", "motor_api.py")
+        os.environ["ANTHROPIC_API_KEY"] = "prueba"
+        try:
+            cli = motor.Cliente("claude-sonnet-5-5")
+        finally:
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+        res = "\n".join(json.dumps(x) for x in (
+            {"custom_id": "a", "result": {"type": "succeeded", "message": {"content": [{"type": "text", "text": "hola"}],
+                                                                            "usage": {"input_tokens": 1000000, "output_tokens": 0}}}},
+            {"custom_id": "b", "result": {"type": "errored"}}))
+        respuestas = iter([json.dumps({"id": "x", "processing_status": "ended", "results_url": "u"}).encode(), res.encode()])
+        cli._http = lambda url, cuerpo=None: next(respuestas)
+        self.assertEqual(cli.lote([("a", "t"), ("b", "t")]), {"a": "hola"})
+        self.assertAlmostEqual(cli.coste(), 1.0)
+
+    def test_ids_validos_para_el_lote(self):
+        motor = cargar("panel-embudo", "motor_api.py")
+        self.assertEqual(motor._id("evaluador-A_lote-01.json"), "evaluador-A_lote-01_json")
+
 
 if __name__ == "__main__":
     unittest.main()

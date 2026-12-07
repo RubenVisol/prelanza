@@ -5,6 +5,10 @@
     export ANTHROPIC_WORKSPACE_ID=wrkspc_... # solo si la clave no está atada a un espacio de trabajo
     python3 motor_api.py compradores --dir panel --ronda R03
     python3 motor_api.py clasificar  --salida panel/clasificacion
+    python3 motor_api.py compradores --dir panel --ronda R03 --lotes   # API por lotes: mitad de precio, tarda más
+
+Con --lotes las peticiones van por la Message Batches API: cuestan la mitad y suelen tardar
+de unos minutos a una hora (como mucho 24 h). Lo que falle en el lote se repite por la vía normal.
 
 Usa los mismos encargos que escribe embudo.py: cada comprador recibe su ficha y la campaña,
 contesta solo, y su respuesta pasa la misma validación. La clave nunca se escribe en disco
@@ -77,9 +81,66 @@ class Cliente:
                     continue
                 raise RuntimeError("sin conexión con la API: %s" % e)
 
+    def _cab(self):
+        cab = {"x-api-key": self.clave, "anthropic-version": "2023-06-01", "content-type": "application/json"}
+        if self.ws:
+            cab["anthropic-workspace-id"] = self.ws
+        return cab
+
+    def _http(self, url, cuerpo=None, intentos=4):
+        for i in range(intentos):
+            try:
+                req = urllib.request.Request(url, data=cuerpo, headers=self._cab(), method="POST" if cuerpo else "GET")
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                msg = e.read().decode(errors="replace")[:300]
+                if e.code in (429, 500, 502, 503, 529) and i < intentos - 1:
+                    time.sleep(5 * (i + 1))
+                    continue
+                raise RuntimeError("API %s: %s" % (e.code, msg))
+            except (urllib.error.URLError, TimeoutError) as e:
+                if i < intentos - 1:
+                    time.sleep(5 * (i + 1))
+                    continue
+                raise RuntimeError("sin conexión con la API: %s" % e)
+
+    def lote(self, peticiones, espera=20, maximo=24 * 3600, aviso=None):
+        """peticiones: [(id, texto)]. Devuelve {id: texto} con las que salieron bien (a mitad de precio)."""
+        if not peticiones:
+            return {}
+        cuerpo = {"requests": [{"custom_id": cid, "params": {"model": self.modelo, "max_tokens": self.max_tokens,
+                                                              "messages": [{"role": "user", "content": t}]}}
+                               for cid, t in peticiones]}
+        b = json.loads(self._http("https://api.anthropic.com/v1/messages/batches", json.dumps(cuerpo).encode()))
+        t0 = time.time()
+        while b.get("processing_status") != "ended":
+            if time.time() - t0 > maximo:
+                raise RuntimeError("el lote %s no ha terminado a tiempo" % b.get("id"))
+            if aviso:
+                aviso(b)
+            time.sleep(espera)
+            b = json.loads(self._http("https://api.anthropic.com/v1/messages/batches/" + b["id"]))
+        self.lotes = getattr(self, "lotes", []) + [b["id"]]
+        out = {}
+        for linea in self._http(b["results_url"]).decode().splitlines():
+            if not linea.strip():
+                continue
+            r = json.loads(linea)
+            if r.get("result", {}).get("type") != "succeeded":
+                continue
+            m = r["result"]["message"]
+            u = m.get("usage", {})
+            self.entrada_lote = getattr(self, "entrada_lote", 0) + u.get("input_tokens", 0) + u.get("cache_read_input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
+            self.salida_lote = getattr(self, "salida_lote", 0) + u.get("output_tokens", 0)
+            self.llamadas += 1
+            out[r["custom_id"]] = "".join(x.get("text", "") for x in m.get("content", []) if x.get("type") == "text")
+        return out
+
     def coste(self):
         pe, ps = PRECIOS.get(self.modelo, (0, 0))
-        return self.entrada / 1e6 * pe + self.salida / 1e6 * ps
+        return (self.entrada / 1e6 * pe + self.salida / 1e6 * ps
+                + 0.5 * (getattr(self, "entrada_lote", 0) / 1e6 * pe + getattr(self, "salida_lote", 0) / 1e6 * ps))
 
 
 def _json_de(texto):
@@ -90,11 +151,29 @@ def _json_de(texto):
     return obj
 
 
-def compradores(d, ronda, modelo, hilos):
+def _id(s):
+    return re.sub(r"[^A-Za-z0-9_-]", "_", s)[:64]
+
+
+def compradores(d, ronda, modelo, hilos, lotes=False):
     tandas = embudo.escribir_encargos(d, tanda=10 ** 6, ronda=ronda)
     pendientes = [x for t in tandas for x in t]
+    total = len(pendientes)
     cli = Cliente(modelo)
     fallos = []
+    if lotes:
+        textos = {}
+        for cid, ruta in pendientes:
+            with open(ruta, encoding="utf-8") as fh:
+                textos[_id(cid)] = (cid, fh.read() + FINAL_COMPRADOR)
+        hecho = cli.lote([(k, v[1]) for k, v in textos.items()], aviso=_aviso)
+        resto = []
+        for k, (cid, _) in textos.items():
+            try:
+                embudo.guardar(d, cid, hecho[k], ronda=ronda)
+            except Exception:
+                resto.append(next(p for p in pendientes if p[0] == cid))
+        pendientes = resto
 
     def uno(par):
         cid, ruta = par
@@ -113,23 +192,47 @@ def compradores(d, ronda, modelo, hilos):
         for cid, err in ex.map(uno, pendientes):
             if err:
                 fallos.append((cid, err))
-    return cli, len(pendientes), fallos
+    return cli, total, fallos
 
 
-def clasificar(salida, modelo, hilos):
+def _aviso(b):
+    c = b.get("request_counts", {})
+    print("lote %s: %s en curso, %s hechas" % (b.get("id", "")[-8:], c.get("processing", "?"), c.get("succeeded", "?")), file=sys.stderr)
+
+
+def _texto_clasificar(salida, t):
+    ev, lote, ruta = t
+    with open(ruta, encoding="utf-8") as fh:
+        texto = fh.read()
+    items = embudo._leer_json(os.path.join(salida, lote))
+    texto = texto.replace("Lee %s." % os.path.abspath(os.path.join(salida, lote)), "Estos son los elementos:")
+    texto = re.sub(r"Crea el archivo .*? con tu herramienta de escribir archivos y pon dentro SOLO",
+                   "Responde SOLO con", texto, flags=re.S)
+    return texto + "\n\nELEMENTOS:\n" + json.dumps(items, ensure_ascii=False), items
+
+
+def clasificar(salida, modelo, hilos, lotes=False):
     encargos = embudo.clasificar_encargos(salida)
+    total = len(encargos)
     cli = Cliente(modelo, max_tokens=12000)
     fallos = []
+    if lotes:
+        textos = {_id(t[0] + "_" + t[1]): t for t in encargos}
+        hecho = cli.lote([(k, _texto_clasificar(salida, t)[0]) for k, t in textos.items()], aviso=_aviso)
+        resto = []
+        for k, t in textos.items():
+            try:
+                obj, items = _json_de(hecho[k]), _texto_clasificar(salida, t)[1]
+                if len(obj) < len(items) * 0.98:
+                    raise ValueError("faltan items")
+                embudo._escribir_json(os.path.join(salida, t[0], t[1]), obj)
+            except Exception:
+                resto.append(t)
+        encargos = resto
 
     def uno(t):
         ev, lote, ruta = t
-        with open(ruta, encoding="utf-8") as fh:
-            texto = fh.read()
-        items = embudo._leer_json(os.path.join(salida, lote))
-        texto = texto.replace("Lee %s." % os.path.abspath(os.path.join(salida, lote)), "Estos son los elementos:")
-        texto = re.sub(r"Crea el archivo .*? con tu herramienta de escribir archivos y pon dentro SOLO",
-                       "Responde SOLO con", texto, flags=re.S)
-        texto += "\n\nELEMENTOS:\n" + json.dumps(items, ensure_ascii=False)
+        texto, items = _texto_clasificar(salida, t)
         for intento in range(2):
             try:
                 obj = _json_de(cli.pedir(texto))
@@ -145,7 +248,7 @@ def clasificar(salida, modelo, hilos):
         for t, err in ex.map(uno, encargos):
             if err:
                 fallos.append((t[0], t[1], err))
-    return cli, len(encargos), fallos
+    return cli, total, fallos
 
 
 def main(argv=None):
@@ -156,18 +259,20 @@ def main(argv=None):
     p.add_argument("--ronda")
     p.add_argument("--modelo", default="claude-sonnet-5-5")
     p.add_argument("--hilos", type=int, default=8)
+    p.add_argument("--lotes", action="store_true", help="API por lotes: mitad de precio, tarda más")
     p = sub.add_parser("clasificar")
     p.add_argument("--salida", required=True)
     p.add_argument("--modelo", default="claude-sonnet-5-5")
     p.add_argument("--hilos", type=int, default=6)
+    p.add_argument("--lotes", action="store_true", help="API por lotes: mitad de precio, tarda más")
     a = ap.parse_args(argv)
     t0 = time.time()
     if a.orden == "compradores":
-        cli, n, fallos = compradores(a.dir, a.ronda, a.modelo, a.hilos)
+        cli, n, fallos = compradores(a.dir, a.ronda, a.modelo, a.hilos, a.lotes)
     else:
-        cli, n, fallos = clasificar(a.salida, a.modelo, a.hilos)
+        cli, n, fallos = clasificar(a.salida, a.modelo, a.hilos, a.lotes)
     print(json.dumps({"encargos": n, "llamadas": cli.llamadas, "fallos": fallos, "tokens_entrada": cli.entrada,
-                      "tokens_salida": cli.salida, "coste_usd": round(cli.coste(), 4), "modelo": a.modelo,
+                      "tokens_salida": cli.salida, "coste_usd": round(cli.coste(), 4), "modelo": a.modelo, "lotes": getattr(cli, "lotes", []),
                       "segundos": round(time.time() - t0)}, ensure_ascii=False, indent=1))
     return 1 if fallos else 0
 
