@@ -92,3 +92,15 @@ cifra del texto de `hallazgos.json` coincide con `datos.json`. Publica
 - Nunca «rentable», «validado» ni «funciona». Lo máximo es «Listo para un test con dinero real».
 - Las citas del panel son investigación. No se usan como testimonios.
 - No es asesoramiento financiero, legal ni fiscal.
+
+## Antes y después (opcional)
+
+Si existe `panel/antes_despues.json`, el informe añade la página «5 · Antes y después» y la
+misma sección en el dashboard. Se hace así: se escribe la campaña corregida con el prompt del
+informe (marcando como supuestas las decisiones que no ha tomado el cliente), se abre una
+ronda nueva con **las mismas fichas** (copiar `fichas.json` y `panel.json` de la ronda
+original), se pasa por la API y se clasifica a ciegas junto con 20 compradores de la ronda
+original como anclas, para comprobar que el evaluador no se ha desviado. Siempre se avisa de la
+circularidad: el panel premia lo que él mismo pidió, así que confirma la dirección, no el tamaño.
+Si la corrección añade una prueba gratis, el paso «paga el primer mes» cambia de sentido y se
+cuenta aparte quién activaría la prueba. En CRMe costó 2,45 $.

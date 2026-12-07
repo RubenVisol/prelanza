@@ -172,6 +172,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
     hall = _json(os.path.join(d, "hallazgos.json"), {}) or {}
     mercado = _json(os.path.join(d, "mercado.json"))
     analistas = _json(os.path.join(d, "analistas.json"))
+    antes_despues = _json(os.path.join(d, "antes_despues.json"))
     campana = res.get("campana") or {}
     moneda = campana.get("moneda", "€")
     n = res["respondieron"]
@@ -303,7 +304,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         "pasos": pasos, "fiabilidad": fiab, "economia": eco, "escenarios": escenarios, "medias": med,
         "temas": temas, "temperatura": res.get("temperatura"), "canales": res.get("canales"), "opciones": res.get("opciones"),
         "precio_max": res.get("precio_max"), "compradores": res.get("compradores", []), "campana": campana,
-        "mercado": mercado, "analistas": analistas,
+        "mercado": mercado, "analistas": analistas, "antes_despues": antes_despues,
     }
     datos["prompt"] = prompt_correccion(datos)
     return datos
@@ -655,6 +656,56 @@ def tabla_analistas_compacta(d):
     return '<table class="esc comp-t an-t"><thead><tr><th style="width:38%%">Analista y sus criterios</th><th>Nota</th><th>El cambio que haría primero</th></tr></thead><tbody>%s</tbody></table>' % "".join(f)
 
 
+def g_antes_despues(d, ancho=640, etiqueta=190):
+    """Índice 0-100 por paso: la campaña original y la corregida, con las zonas del semáforo detrás."""
+    ad = d.get("antes_despues")
+    if not ad:
+        return ""
+    filas = ad["pasos"]
+    x0, x1 = etiqueta, ancho - 40
+    sx = lambda v: x0 + (x1 - x0) * max(0, min(104, v)) / 100
+    alto, y0 = 27, 26
+    out = []
+    for a, b, cl in ((0, 33, "z-rojo"), (33, 66, "z-ambar"), (66, 100, "z-verde")):
+        out.append('<rect class="%s" x="%.1f" y="%d" width="%.1f" height="%d" rx="3" opacity=".45"/>' % (cl, sx(a) + 1, y0 - 8, sx(b) - sx(a) - 2, alto * len(filas)))
+    for v in (0, 33, 66, 100):
+        out.append('<text class="t-nota" x="%.1f" y="%d" text-anchor="middle">%d</text>' % (sx(v), y0 - 13, v))
+    for i, p in enumerate(filas):
+        y = y0 + i * alto + 11
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s%s</text>' % (etiqueta - 12, y + 4, e(p["nombre"]), " *" if p.get("supuesto") else ""))
+        a, b = p["idx_antes"], p["idx_despues"]
+        out.append('<line class="ad-l%s" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % ("" if p["se_nota"] else " ad-azar", sx(a), y, sx(b), y))
+        out.append('<circle class="d-rep" cx="%.1f" cy="%d" r="6" data-tip="%s"/>' % (sx(a), y, e("%s · antes: %d" % (p["nombre"], a))))
+        out.append('<circle class="d-cam" cx="%.1f" cy="%d" r="7" data-tip="%s"/>' % (sx(b), y, e("%s · después: %d · %s" % (p["nombre"], b, p["nota"]))))
+        out.append('<text class="t-val" x="%.1f" y="%d" text-anchor="%s">%d</text>' % (sx(b) + (12 if (b >= a or b < 8) else -12), y + 4, "start" if (b >= a or b < 8) else "end", b))
+    svg = _svg(ancho, y0 + alto * len(filas), "".join(out), "Índice por paso, antes y después de corregir la campaña")
+    ley = '<div class="ley"><span><i class="d-rep"></i>Campaña original</span><span><i class="d-cam"></i>Campaña corregida</span><span>Línea continua: el cambio se nota · discontinua: puede ser azar</span></div>'
+    return svg + ley
+
+
+def bloque_antes_despues(d, pdf=False):
+    ad = d.get("antes_despues")
+    if not ad:
+        return ""
+    pr = ad["prueba"]
+    cif = [("%d → %d" % (ad["global_antes"], ad["global_despues"]), "índice global sobre 100 (repetir la original dio %d)" % ad["global_rep"], "simulado"),
+           ("%d → %d" % (ad["pasos"][0]["si_antes"], ad["pasos"][0]["si_despues"]), "de 100 tocarían el anuncio (sí o probablemente)", "simulado"),
+           ("%d → %d" % (ad["pasos"][1]["si_antes"], ad["pasos"][1]["si_despues"]), "de 100 dejarían su email", "simulado"),
+           ("%d + %d" % (pr["firme"], pr["con_condicion"]), "activarían la prueba gratis: seguro, o «si me acuerdo»", "simulado")]
+    cifras_html = '<div class="cifras">' + "".join('<div class="cifra"><div class="num">%s</div><div class="que">%s</div>%s</div>' % (e(a), e(b), chip(t)) for a, b, t in cif) + "</div>"
+    filas = "".join('<tr><td>%s</td><td class="num">%s</td><td class="num">%s</td><td>%s</td></tr>' % (
+        e(n["tema"]), "—" if n["antes"] is None else n["antes"], "—" if n["despues"] is None else n["despues"], e(n["cambio"])) for n in ad["nuevas"])
+    tabla = '<table class="comp-t"><thead><tr><th>Duda</th><th class="num">antes</th><th class="num">después</th><th>Cambio propuesto</th></tr></thead><tbody>%s</tbody></table>' % filas
+    return ("""<div class="aviso-h"><b>Versión hipotética.</b> {hipo}</div>{cif}
+<div class="caja">{g}</div>
+<p>{lectura}</p>
+<p class="cautela"><b>Lo que esto no demuestra.</b> {cautela}</p>
+<h3>La siguiente capa: lo que frena ahora</h3>
+{tabla}<p class="pie">Cifras: de 100 compradores, cuántos lo nombran sin que se les pregunte («—»: no aplica). Mismos compradores y controles; clasificación ciega (kappa {k}); 20 compradores originales repuntuados entre los nuevos se movieron {der} puntos: sin deriva del evaluador. Coste: {coste} $.</p>""").format(
+        hipo=e(ad["hipotetica"]), cif=cifras_html, g=g_antes_despues(d, 640, 200), lectura=e(ad["lectura"]), contesta=e(ad["contesta_mejor"]),
+        cautela=e(ad["cautela"]), tabla=tabla, k="0,98", der=_n(ad["deriva_clasificador"], 2), coste=_n(ad["coste_usd"], 2))
+
+
 def tabla_escenarios(d):
     esc, m = d["escenarios"], d["meta"]
     if not esc:
@@ -795,6 +846,8 @@ p{margin:.5em 0}a{color:var(--acento)}
 .s1{fill:var(--s1)}.s2{fill:var(--s2)}.s0{fill:var(--s0)}.pista{fill:var(--pista)}.hueca{fill:transparent;stroke:var(--tinta2);stroke-width:1.5;stroke-dasharray:4 3}
 .d-neg{fill:var(--neg);stroke:var(--sup);stroke-width:2}.d-pos{fill:var(--pos);stroke:var(--sup);stroke-width:2}.d-cam{fill:var(--cam);stroke:var(--sup);stroke-width:2}
 .d-rep{fill:none;stroke:var(--rep);stroke-width:2;stroke-dasharray:3 2}
+.ad-l{stroke:var(--cam);stroke-width:3}.ad-azar{stroke-dasharray:4 4;opacity:.55}
+.aviso-h{border-left:4px solid var(--ambar);background:color-mix(in srgb,var(--ambar) 12%,transparent);padding:8px 12px;border-radius:6px;margin:0 0 10px;font-size:.92em}.cautela{border:1px dashed var(--linea);border-radius:8px;padding:8px 12px}
 .z-rojo{fill:var(--z-rojo)}.z-ambar{fill:var(--z-ambar)}.z-verde{fill:var(--z-verde)}.marca{fill:var(--tinta)}.marca-rep{stroke:var(--rep);stroke-width:3;stroke-dasharray:3 2}
 .ley{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12.5px;color:var(--tinta2)}
 .ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px}
@@ -1000,6 +1053,13 @@ def texto_fiabilidad(d):
 
 
 # ── dashboard ───────────────────────────────────────────────────────────────────
+def bloque_antes_despues_dash(d):
+    if not d.get("antes_despues"):
+        return ""
+    return ('<h2 class="sec">Antes y después</h2><p class="sec">La campaña corregida con el prompt de este informe, ante los mismos 100 compradores y los mismos controles.</p>'
+            '<section class="tarjeta">%s</section>' % bloque_antes_despues(d))
+
+
 def bloque_analistas_dash(d):
     an = d.get("analistas")
     if not an or not an.get("analistas"):
@@ -1091,7 +1151,7 @@ def render_dashboard(d):
         semaforo=bloque_semaforo(d), n=m["n"], rep=(" La línea discontinua es la misma campaña repetida." if d["global_rep"] is not None else ""),
         regla=g_regla(d, 760), tiles=bloque_tiles(d), cifras=cifras(d), mesa=mesa, sup=sup, gcontroles=g_controles(d, 600), fiab=fiab,
         gembudo=g_embudo(d, 900, 200), pasos=pasos_html, gtemas=g_temas(d, 600), descartes=lista_descartados(d) or '<p class="evi">Nada descartado.</p>',
-        mercado=bloque_mercado_dash(d), analistas=bloque_analistas_dash(d), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
+        mercado=bloque_mercado_dash(d), analistas=bloque_analistas_dash(d) + bloque_antes_despues_dash(d), gesc=g_escenarios(d, 600, 260), tesc=tabla_escenarios(d), cambios=lista_cambios(d), tabla=tabla, avisos=lista_avisos(d), test=bloque_test(d),
         prompt=bloque_prompt(d), fuentes=fuentes_medias(d), ronda=e(m["ronda"]), fecha=e(_fecha(m["hecho"])),
         firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", "")), datos=datos_js, js1=JS_COMUN, js2=JS_FADERS, js3=JS_TABLA)
 
@@ -1204,6 +1264,11 @@ def render_informe(d):
 <div class="caja">{g}</div>
 <p><b>{cp} de los {ct}</b> ponen el precio como el primer cambio, sin haber visto lo que dijeron los compradores. Es la misma conclusión por un camino independiente. El razonamiento completo de cada uno está en el dashboard.</p>
 {t}</section>""".format(nota=_n(an["nota"], 1), metodo=e(an.get("nota_metodo", "")), g=g_analistas(d, 760, 280), cp=cp, ct=ct, t=tabla_analistas_compacta(d)))
+
+    # 5 · Antes y después
+    if d.get("antes_despues"):
+        P.append("""<section class="pag"><div class="ceja">5 · Antes y después</div><h2>La campaña corregida con este informe, ante los mismos 100 compradores</h2>
+{b}</section>""".format(b=bloque_antes_despues(d, pdf=True)))
 
     # 6 · Las cuentas
     if d["economia"]:
