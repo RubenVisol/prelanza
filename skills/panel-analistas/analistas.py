@@ -93,6 +93,7 @@ Partes supuestas (no estaban escritas; las montó quien prepara la evaluación):
 {competencia}
 === TU RÚBRICA ===
 Puntúa cada criterio de 0 a 10 con estas anclas. Usa números enteros. No inventes datos que no estén arriba.
+Escribe tus frases en español llano, como se lo explicarías al dueño de un bar: sin siglas ni palabras en inglés (nada de «landing», «lead», «CPL», «CTR» o «funnel»; di «la página», «persona apuntada», «lo que cuesta cada persona apuntada»).
 {criterios}
 
 Responde SOLO con este JSON, sin texto antes ni después:

@@ -219,7 +219,7 @@ class Informe(Base):
         self.assertIn('id="faders"', dash)
         self.assertIn("data-preset", dash)
         html = open(os.path.join(sal, "informe.html"), encoding="utf-8").read()
-        self.assertIn("Por qué fiarse de estos números", html)
+        self.assertIn("Por qué te puedes fiar de estos números", html)
         self.assertTrue(os.path.exists(os.path.join(sal, "prompt-correccion.md")))
 
     def test_rechaza_rondas_del_instrumento_viejo(self):

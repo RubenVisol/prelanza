@@ -3,34 +3,151 @@
  "revisado": "2026-12-07",
  "mercado": "España · Meta (Facebook e Instagram) · software para autónomos y pymes",
  "parametros": [
-  {"clave": "cpm", "nombre": "Coste por mil impresiones", "unidad": "€", "min": 2, "max": 15, "paso": 0.5, "media": 6,
-   "tipo": "dato", "rango_publicado": "Facebook en España: 5,5–8 $ (Instagram: 7–10 $); Shopify da 2–5 € para España",
-   "fuentes": [{"t": "Adligator · CPM de Facebook por país 2026", "u": "https://adligator.com/es/blog/cpm-facebook-por-pais-2026"},
-               {"t": "Shopify · Cuánto cuestan los anuncios de Facebook", "u": "https://www.shopify.com/es/blog/cuanto-cuestan-los-anuncios-de-facebook"}]},
-  {"clave": "ctr", "nombre": "Clics por cada 100 impresiones (CTR)", "unidad": "%", "min": 0.3, "max": 4, "paso": 0.1, "media": 1.4,
-   "tipo": "dato", "rango_publicado": "SaaS y cloud en Facebook: 1,40 %; servicios a empresas: 1,64 % (EE. UU.)",
-   "fuentes": [{"t": "Coupler.io · Facebook Ads statistics 2026 (SaaS y cloud)", "u": "https://blog.coupler.io/facebook-ads-statistics/"},
-               {"t": "Digital Applied · Facebook Ads benchmarks 2026 (WordStream/LocaliQ)", "u": "https://www.digitalapplied.com/blog/facebook-ads-benchmarks"}]},
-  {"clave": "conversion", "nombre": "Dejan su email al llegar a la página", "unidad": "%", "min": 1, "max": 40, "paso": 0.5, "media": 3.8,
-   "tipo": "dato", "rango_publicado": "Mediana de páginas SaaS: 3,8 % (desde redes sociales de pago: 2,9 %); listas de espera: 2–5 % habitual, 5–8 % buena",
-   "fuentes": [{"t": "Unbounce · Conversion Benchmark Report, SaaS", "u": "https://unbounce.com/conversion-benchmark-report/saas-conversion-rate/"},
-               {"t": "Medium · Maximizing waitlist conversion rates", "u": "https://medium.com/@soyzamudio/maximizing-waitlist-conversion-rates-data-driven-strategies-6856cb91f83b"}]},
-  {"clave": "contestan", "nombre": "Contestan cuando les escribe el equipo", "unidad": "%", "min": 5, "max": 80, "paso": 1, "media": 30,
-   "tipo": "supuesto", "rango_publicado": "No hay una media publicada fiable para leads fríos de una lista de espera. Es un supuesto: ajústalo con los datos reales de la campaña.",
-   "fuentes": []},
-  {"clave": "demo", "nombre": "Aceptan la demostración", "unidad": "%", "min": 5, "max": 80, "paso": 1, "media": 40,
-   "tipo": "supuesto", "rango_publicado": "La cifra que se suele citar (62–63 %) es de gente que ya pidió una demo, no de una lista de espera. Aquí es un supuesto.",
-   "fuentes": [{"t": "RevenueHero · Demo hold rates por tipo de embudo (referencia, no equivalente)", "u": "https://www.revenuehero.io/blog/median-demo-hold-rates-by-funnel-type"}]},
-  {"clave": "cierre", "nombre": "Pagan después de la demostración", "unidad": "%", "min": 5, "max": 50, "paso": 1, "media": 20,
-   "tipo": "dato", "rango_publicado": "Software para pymes: de 18,7 % (mediana de 18.400 demos) a 28–35 %",
-   "fuentes": [{"t": "Visionary Marketing · B2B demo conversion statistics 2026", "u": "https://visionary-marketing.co.uk/blog/b2b-demo-conversion-statistics-2026"},
-               {"t": "SaaSHero · 2026 lead conversion benchmarks", "u": "https://www.saashero.net/strategy/best-b2b-saas-cro-metrics/"}]},
-  {"clave": "precio", "nombre": "Precio al mes", "unidad": "€", "min": 5, "max": 100, "paso": 1, "media": 20,
-   "tipo": "simulado", "rango_publicado": "La campaña no tiene precio. 20 € es la mediana de lo máximo que pagarían los compradores simulados.",
-   "fuentes": []},
-  {"clave": "churn", "nombre": "Clientes que se dan de baja cada mes", "unidad": "%", "min": 1, "max": 12, "paso": 0.5, "media": 5,
-   "tipo": "dato", "rango_publicado": "Software para pequeños negocios: 3–5 % al mes; con cuotas por debajo de 25 $, 5–7 %",
-   "fuentes": [{"t": "Lenny's Newsletter · Monthly churn benchmarks", "u": "https://www.lennysnewsletter.com/p/monthly-churn-benchmarks"},
-               {"t": "Sender · Churn rate statistics", "u": "https://www.sender.net/marketing-glossary/churn-rate/statistics/"}]}
+  {
+   "clave": "cpm",
+   "nombre": "Lo que cuesta que el anuncio se vea 1.000 veces",
+   "unidad": "€",
+   "min": 2,
+   "max": 15,
+   "paso": 0.5,
+   "media": 6,
+   "tipo": "dato",
+   "rango_publicado": "Facebook en España: 5,5–8 $ (Instagram: 7–10 $); Shopify da 2–5 € para España",
+   "fuentes": [
+    {
+     "t": "Adligator · CPM de Facebook por país 2026",
+     "u": "https://adligator.com/es/blog/cpm-facebook-por-pais-2026"
+    },
+    {
+     "t": "Shopify · Cuánto cuestan los anuncios de Facebook",
+     "u": "https://www.shopify.com/es/blog/cuanto-cuestan-los-anuncios-de-facebook"
+    }
+   ]
+  },
+  {
+   "clave": "ctr",
+   "nombre": "De cada 100 que ven el anuncio, cuántos lo tocan",
+   "unidad": "%",
+   "min": 0.3,
+   "max": 4,
+   "paso": 0.1,
+   "media": 1.4,
+   "tipo": "dato",
+   "rango_publicado": "Software en Facebook: 1,40 %; servicios a empresas: 1,64 % (EE. UU.)",
+   "fuentes": [
+    {
+     "t": "Coupler.io · Facebook Ads statistics 2026 (SaaS y cloud)",
+     "u": "https://blog.coupler.io/facebook-ads-statistics/"
+    },
+    {
+     "t": "Digital Applied · Facebook Ads benchmarks 2026 (WordStream/LocaliQ)",
+     "u": "https://www.digitalapplied.com/blog/facebook-ads-benchmarks"
+    }
+   ]
+  },
+  {
+   "clave": "conversion",
+   "nombre": "De cada 100 que llegan a la página, cuántos se apuntan",
+   "unidad": "%",
+   "min": 1,
+   "max": 40,
+   "paso": 0.5,
+   "media": 3.8,
+   "tipo": "dato",
+   "rango_publicado": "Lo típico en páginas de software (mediana): 3,8 % (desde redes sociales de pago: 2,9 %); listas de espera: 2–5 % habitual, 5–8 % buena",
+   "fuentes": [
+    {
+     "t": "Unbounce · Conversion Benchmark Report, SaaS",
+     "u": "https://unbounce.com/conversion-benchmark-report/saas-conversion-rate/"
+    },
+    {
+     "t": "Medium · Maximizing waitlist conversion rates",
+     "u": "https://medium.com/@soyzamudio/maximizing-waitlist-conversion-rates-data-driven-strategies-6856cb91f83b"
+    }
+   ]
+  },
+  {
+   "clave": "contestan",
+   "nombre": "De cada 100 apuntados, cuántos contestan al equipo",
+   "unidad": "%",
+   "min": 5,
+   "max": 80,
+   "paso": 1,
+   "media": 30,
+   "tipo": "supuesto",
+   "rango_publicado": "No hay una media publicada fiable para personas apuntadas a una lista de espera. Es un supuesto: ajústalo con los datos reales de la campaña.",
+   "fuentes": []
+  },
+  {
+   "clave": "demo",
+   "nombre": "De los que contestan, cuántos aceptan la videollamada",
+   "unidad": "%",
+   "min": 5,
+   "max": 80,
+   "paso": 1,
+   "media": 40,
+   "tipo": "supuesto",
+   "rango_publicado": "La cifra que se suele citar (62–63 %) es de gente que ya pidió una demo, no de una lista de espera. Aquí es un supuesto.",
+   "fuentes": [
+    {
+     "t": "RevenueHero · Demo hold rates por tipo de embudo (referencia, no equivalente)",
+     "u": "https://www.revenuehero.io/blog/median-demo-hold-rates-by-funnel-type"
+    }
+   ]
+  },
+  {
+   "clave": "cierre",
+   "nombre": "De los que ven la videollamada, cuántos acaban pagando",
+   "unidad": "%",
+   "min": 5,
+   "max": 50,
+   "paso": 1,
+   "media": 20,
+   "tipo": "dato",
+   "rango_publicado": "Software para pymes: de 18,7 % (mediana de 18.400 demos) a 28–35 %",
+   "fuentes": [
+    {
+     "t": "Visionary Marketing · B2B demo conversion statistics 2026",
+     "u": "https://visionary-marketing.co.uk/blog/b2b-demo-conversion-statistics-2026"
+    },
+    {
+     "t": "SaaSHero · 2026 lead conversion benchmarks",
+     "u": "https://www.saashero.net/strategy/best-b2b-saas-cro-metrics/"
+    }
+   ]
+  },
+  {
+   "clave": "precio",
+   "nombre": "Precio al mes",
+   "unidad": "€",
+   "min": 5,
+   "max": 100,
+   "paso": 1,
+   "media": 20,
+   "tipo": "simulado",
+   "rango_publicado": "La campaña no tiene precio. 20 € es lo más típico que pagarían como máximo las personas simulados.",
+   "fuentes": []
+  },
+  {
+   "clave": "churn",
+   "nombre": "De cada 100 clientes, cuántos se dan de baja cada mes",
+   "unidad": "%",
+   "min": 1,
+   "max": 12,
+   "paso": 0.5,
+   "media": 5,
+   "tipo": "dato",
+   "rango_publicado": "Software para pequeños negocios: 3–5 % al mes; con cuotas por debajo de 25 $, 5–7 %",
+   "fuentes": [
+    {
+     "t": "Lenny's Newsletter · Monthly churn benchmarks",
+     "u": "https://www.lennysnewsletter.com/p/monthly-churn-benchmarks"
+    },
+    {
+     "t": "Sender · Churn rate statistics",
+     "u": "https://www.sender.net/marketing-glossary/churn-rate/statistics/"
+    }
+   ]
+  }
  ]
 }

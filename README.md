@@ -1,6 +1,6 @@
-# Panel de compradores
+# Prelanza
 
-Una máquina en español para evaluar una oferta, un lanzamiento, un curso o una lista de espera
+Prelanza (antes «Panel de compradores») es una máquina en español para evaluar una oferta, un lanzamiento, un curso o una lista de espera
 antes de gastar dinero en anuncios. Diez skills de Claude y sus scripts, licencia MIT.
 
 Le das la oferta, el público y los textos de la campaña. Te devuelve una **radiografía de

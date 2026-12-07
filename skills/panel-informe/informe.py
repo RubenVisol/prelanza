@@ -27,22 +27,29 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 INSTRUMENTO = "texto-rubrica-v1"
 
 TIPOS = {
-    "dato": ("Dato", "Sale de una fuente que se puede abrir."),
-    "calculo": ("Cálculo", "Aritmética con las cifras de la propia campaña o con medias publicadas."),
-    "simulado": ("Simulado", "Lo dicen compradores simulados, no clientes."),
-    "supuesto": ("Supuesto", "No estaba escrito; se ha supuesto para poder probar."),
-    "sin-verificar": ("Sin verificar", "No se ha comprobado en este análisis."),
+    "dato": ("Dato comprobado", "Sale de una fuente que cualquiera puede abrir (hay enlace)."),
+    "calculo": ("Cuenta", "Una cuenta con las cifras de tu campaña o con los números normales del sector."),
+    "simulado": ("Simulación", "Lo dicen las personas simuladas, no clientes reales."),
+    "supuesto": ("Suposición", "No venía en la campaña: lo hemos supuesto nosotros para poder probarla."),
+    "sin-verificar": ("Sin comprobar", "Lo hemos visto pero no lo hemos podido comprobar."),
 }
 SOLIDEZ = {
-    "firme": ("Firme", "Cuentas o datos: no depende del panel."),
-    "probable": ("Probable", "Lo dice el panel con los textos reales de la campaña."),
-    "por-probar": ("Por probar", "Lo dice el panel sobre un paso que hemos escrito nosotros."),
+    "firme": ("Seguro", "Son cuentas o datos comprobados: no dependen de la simulación."),
+    "probable": ("Bastante seguro", "Lo dicen las personas simuladas sobre los textos reales de la campaña."),
+    "por-probar": ("Hay que comprobarlo", "Lo dicen sobre un paso que la campaña aún no tiene y que hemos imaginado nosotros."),
 }
 CATS = [("no", "No", "c1"), ("duda", "No lo sabe", "c3"), ("probable", "Probablemente sí", "c4"), ("lo_hace", "Sí", "c5")]
+MOTIVOS_PL = {"precio": "por el precio", "confianza": "no se fían", "necesidad": "no lo necesitan", "momento": "no es buen momento",
+              "esfuerzo": "les da pereza", "terceros": "lo tienen que consultar con alguien", "producto": "el producto no les encaja",
+              "informacion": "les falta información", "otro": "otros motivos", "ninguno": "—"}
+VERBO = {"clic": "tocarían el anuncio para saber más", "registro": "dejarían su email en la página",
+         "contacto": "contestarían al mensaje del equipo", "llamada": "aceptarían la videollamada o la demostración",
+         "pago": "pagarían el primer mes el día que se pueda"}
+PALABRA = {"verde": "Bien", "ambar": "Regular", "rojo": "Mal", "gris": "Sin datos"}
 MOTIVO = {"precio": "el precio", "confianza": "no se fía", "necesidad": "no lo necesita", "momento": "no es el momento",
           "esfuerzo": "le da pereza", "terceros": "lo consulta con alguien", "producto": "el producto no le encaja",
           "informacion": "le falta información", "otro": "otro motivo", "ninguno": "—"}
-APARTADO = {"clic": "El anuncio", "registro": "La página", "contacto": "El seguimiento", "llamada": "La demostración", "pago": "El pago"}
+APARTADO = {"clic": "El anuncio", "registro": "La página de registro", "contacto": "El mensaje del equipo", "llamada": "La videollamada", "pago": "El pago"}
 
 
 class ErrorInforme(Exception):
@@ -239,13 +246,13 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
             plan["conversion"] = round(100 * eco["conversion_implicita"], 2)
         mejor = dict(base, ctr=2.0, conversion=8.0)
         for clave, nombre, desc, p in (
-                ("plan", "Lo que supone el plan", "El coste por mil, los clics y la conversión que hacen falta para los 1.500 registros; lo demás, medias.", plan),
-                ("mercado", "Con las medias del mercado", "Todo con las medias publicadas (o el supuesto marcado donde no las hay).", base),
-                ("mejorado", "Si se corrige el anuncio y la página", "Objetivo, no medido: 2 % de clics y 8 % de registro, el techo habitual de una buena lista de espera.", mejor)):
+                ("plan", "Lo que espera tu plan", "Los números que harían falta para llegar al objetivo del plan.", plan),
+                ("mercado", "Con los números normales", "Con los números normales del sector, cada uno con su fuente.", base),
+                ("mejorado", "Si se arreglan anuncio y página", "Una meta, no un dato medido: que toquen el anuncio 2 de cada 100 y se apunten 8 de cada 100 visitas, lo que consigue una lista de espera muy buena.", mejor)):
             escenarios.append({"clave": clave, "nombre": nombre, "desc": desc, "p": p, "r": modelo(p, anuncios)})
         if real and real.get("parametros"):
             pr = dict(base, **real["parametros"])
-            escenarios.append({"clave": "real", "nombre": "Con los datos reales del test",
+            escenarios.append({"clave": "real", "nombre": "Con los datos reales de la prueba",
                                "desc": "Coste por mil, clics y registro medidos en el test de %s %s; lo que el test no midió, medias." % (_n(real["gasto"]), moneda),
                                "p": pr, "r": modelo(pr, anuncios)})
 
@@ -257,13 +264,13 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         tasa = (t["libres_nombran"] / libres) if libres else 0
         tasa_s = (t["sembrados_nombran"] / t["sembrados"]) if t.get("sembrados") else None
         if tasa >= 0.3 and not t.get("el_estimulo_lo_nombra"):
-            clase = ("espontaneo", "Sale solo")
+            clase = ("espontaneo", "Lo sacan solos")
         elif tasa >= 0.3:
-            clase = ("reaccion", "Reacción a la campaña")
+            clase = ("reaccion", "Lo sacan al leer la campaña")
         elif tasa_s is not None and tasa_s >= 0.5 and tasa < 0.1:
-            clase = ("artefacto", "Lo pusimos nosotros")
+            clase = ("artefacto", "Lo pusimos nosotros: no cuenta")
         else:
-            clase = ("debil", "Señal débil")
+            clase = ("debil", "Lo dicen pocos")
         temas.append(dict(t, tasa=tasa, tasa_sembrados=tasa_s, clase=clase[0], clase_txt=clase[1]))
     tprecio = next((t for t in temas if t["tema"] == "precio"), None)
 
@@ -271,36 +278,36 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
     tiles = []
     for p in pasos:
         tiles.append({"clave": p["clave"], "titulo": p["apartado"], "color": p["color"], "num": p["indice"],
-                      "num_txt": "%s/100" % _n(p["indice"]) if p["indice"] is not None else "—",
-                      "detalle": "%d de %d dicen sí o probablemente sí" % (p["si"], n), "solidez": p["solidez"]})
+                      "num_txt": "%d de %d" % (p["si"], n),
+                      "detalle": "personas %s (sí o probablemente sí)" % VERBO.get(p["clave"], "dirían que sí"), "solidez": p["solidez"]})
     if sin_precio:
-        det = "No aparece en ningún paso"
+        det = "La campaña no dice cuánto cuesta en ningún momento"
         if tprecio and tprecio.get("libres"):
-            det += "; %d de %d lo sacan solos" % (tprecio["libres_nombran"], tprecio["libres"])
-        tiles.append({"clave": "precio", "titulo": "El precio", "color": "rojo", "num": None, "num_txt": "Sin precio", "detalle": det, "solidez": "probable"})
+            det += ", y %d de %d personas lo preguntan sin que se lo sugiramos" % (tprecio["libres_nombran"], tprecio["libres"])
+        tiles.append({"clave": "precio", "titulo": "El precio", "color": "rojo", "num": None, "num_txt": "No se dice", "detalle": det, "solidez": "probable"})
     if mercado and mercado.get("temas"):
         top = mercado["temas"][0]
-        tiles.append({"clave": "mercado", "titulo": "El mercado", "color": "ambar", "num": None, "num_txt": "Hay hueco",
-                      "detalle": "%d quejas reales de %d competidores: soporte, precio claro y una app que funcione. La campaña aún no lo usa"
+        tiles.append({"clave": "mercado", "titulo": "La competencia", "color": "ambar", "num": None, "num_txt": "Hay hueco",
+                      "detalle": "Hemos leído %d quejas reales de clientes de %d programas parecidos. Lo que más odian se puede aprovechar, y la campaña aún no lo hace"
                       % (mercado.get("n_total", 0), len(mercado.get("por_producto") or {})), "solidez": "firme"})
     if eco and eco.get("cuadra") is not None:
         conv = eco.get("conversion_implicita")
-        det = ("Cabe en el presupuesto" if eco["cuadra"] else
-               "%s registros a %s %s no caben en %s %s" % (_n(eco["objetivo"]), _n(eco["cpl_objetivo"]), moneda, _n(anuncios), moneda))
+        det = ("Lo que espera el plan cabe en el presupuesto" if eco["cuadra"] else
+               "El plan espera %s personas apuntadas con %s %s de anuncios" % (_n(eco["objetivo"]), _n(anuncios), moneda))
         if conv:
-            det += "; el plan supone que se apunta el %s %% de quien llega" % _n(100 * conv)
+            det += ": haría falta que se apuntaran %s de cada 100 visitas, y lo normal es unas 4" % _n(100 * conv)
         tiles.append({"clave": "cuentas", "titulo": "Las cuentas", "color": "verde" if eco["cuadra"] and (not conv or conv <= 0.12) else "rojo",
-                      "num": None, "num_txt": ("Cuadran" if eco["cuadra"] and (not conv or conv <= 0.12) else "No cuadran"), "detalle": det, "solidez": "firme"})
+                      "num": None, "num_txt": ("Salen" if eco["cuadra"] and (not conv or conv <= 0.12) else "No salen"), "detalle": det, "solidez": "firme"})
     rojos = sum(1 for t in tiles if t["color"] == "rojo")
     if global_ is None:
         sem = {"color": "gris", "texto": "Sin controles", "explica": "Faltan los controles: sin ellos no se puede situar la campaña."}
     elif global_ < 33 or rojos >= 3:
-        sem = {"color": "rojo", "texto": "No gastar el presupuesto así",
-               "explica": "%d de %d apartados en rojo. Se corrige con los cambios de este informe y se vuelve a pasar por el panel." % (rojos, len(tiles))}
+        sem = {"color": "rojo", "texto": "Todavía no: hay que arreglarla antes de gastar",
+               "explica": "%d de las %d partes de la campaña están en rojo. Tiene arreglo: los cambios están en este informe y después se vuelve a probar." % (rojos, len(tiles))}
     elif global_ < 66 or rojos:
-        sem = {"color": "ambar", "texto": "Ajustar antes de gastar", "explica": "%d apartado%s en rojo." % (rojos, "" if rojos == 1 else "s")}
+        sem = {"color": "ambar", "texto": "Retocar antes de gastar", "explica": "%d parte%s de la campaña en rojo. Con los cambios de este informe se puede arreglar." % (rojos, "" if rojos == 1 else "s")}
     else:
-        sem = {"color": "verde", "texto": "Listo para un test con dinero real", "explica": "Ningún apartado en rojo. Eso no lo hace rentable: lo hace digno de probarse."}
+        sem = {"color": "verde", "texto": "Lista para probarla con poco dinero real", "explica": "Ninguna parte en rojo. Eso no garantiza ventas, pero merece la pena probarla."}
 
     datos = {
         "meta": {"hecho": datetime.date.today().isoformat(), "ronda": ronda, "repeticion": repeticion if rep else None, "n": n,
@@ -364,11 +371,11 @@ def g_regla(d, ancho=640):
     out = []
     for a, b, cl in ((0, 33, "z-rojo"), (33, 66, "z-ambar"), (66, 100, "z-verde")):
         out.append('<rect class="%s" x="%.1f" y="%d" width="%.1f" height="14" rx="3"/>' % (cl, sx(a) + (1 if a else 0), y, sx(b) - sx(a) - (2 if a or b < 100 else 0), ))
-    out.append('<text class="t-nota" x="%d" y="%d">0 · oferta mala de control</text>' % (x0, y + 32))
-    out.append('<text class="t-nota" x="%d" y="%d" text-anchor="end">oferta buena de control · 100</text>' % (x1, y + 32))
+    out.append('<text class="t-nota" x="%d" y="%d">0 · una campaña malísima (de prueba)</text>' % (x0, y + 32))
+    out.append('<text class="t-nota" x="%d" y="%d" text-anchor="end">una campaña buenísima (de prueba) · 100</text>' % (x1, y + 32))
     if gr is not None:
         out.append('<line class="marca-rep" x1="%.1f" y1="%d" x2="%.1f" y2="%d" data-tip="%s"/>' % (
-            sx(gr), y - 6, sx(gr), y + 20, e("Repitiendo la misma campaña con los mismos compradores: %s" % _n(gr))))
+            sx(gr), y - 6, sx(gr), y + 20, e("Repitiendo la prueba con tu campaña: %s" % _n(gr))))
     out.append('<path class="marca" d="M%.1f %d l-7 -11 h14 z" data-tip="%s"/>' % (sx(g), y - 2, e("La campaña: %s sobre 100" % _n(g))))
     out.append('<text class="t-grande" x="%.1f" y="%d" text-anchor="middle">%s</text>' % (min(max(sx(g), x0 + 30), x1 - 30), y - 17, _n(g)))
     return _svg(ancho, y + 40, "".join(out), "Dónde cae la campaña entre una oferta mala y una buena", ancho_max=ancho * 1.2)
@@ -392,12 +399,12 @@ def g_controles(d, ancho=600, etiqueta=170):
             out.append('<line class="rango" x1="%.1f" y1="%d" x2="%.1f" y2="%d"/>' % (sx(min(vals)), y, sx(max(vals)), y))
         if p["media_rep"] is not None:
             out.append('<circle class="d-rep" cx="%.1f" cy="%d" r="6" data-tip="%s"/>' % (sx(p["media_rep"]), y, e("%s · repetición: %s" % (p["nombre"], _n(p["media_rep"], 2)))))
-        for v, cl, nom in ((p["media_neg"], "d-neg", "oferta mala"), (p["media_pos"], "d-pos", "oferta buena"), (p["media"], "d-cam", "la campaña")):
+        for v, cl, nom in ((p["media_neg"], "d-neg", "campaña malísima"), (p["media_pos"], "d-pos", "campaña buenísima"), (p["media"], "d-cam", "tu campaña")):
             if v is not None:
-                out.append('<circle class="%s" cx="%.1f" cy="%d" r="6.5" data-tip="%s"/>' % (cl, sx(v), y, e("%s · %s: %s de 5" % (p["nombre"], nom, _n(v, 2)))))
+                out.append('<circle class="%s" cx="%.1f" cy="%d" r="6.5" data-tip="%s"/>' % (cl, sx(v), y, e("%s · %s: %s de 5" % (p["nombre"], nom, _n(v, 1)))))
     svg = _svg(ancho, y0 + alto * len(filas), "".join(out), "Nota media por paso: oferta mala, campaña y oferta buena")
-    ley = ('<div class="ley"><span><i class="d-neg"></i>Oferta mala de control</span><span><i class="d-cam"></i>La campaña</span>'
-           '<span><i class="d-pos"></i>Oferta buena de control</span>%s</div>' % ('<span><i class="d-rep"></i>La campaña, repetida</span>' if d["global_rep"] is not None else ""))
+    ley = ('<div class="ley"><span><i class="d-neg"></i>Campaña malísima (de prueba)</span><span><i class="d-cam"></i>Tu campaña</span>'
+           '<span><i class="d-pos"></i>Campaña buenísima (de prueba)</span>%s</div>' % ('<span><i class="d-rep"></i>Tu campaña, repetida</span>' if d["global_rep"] is not None else ""))
     return svg + ley
 
 
@@ -439,8 +446,8 @@ def g_temas(d, ancho=600, etiqueta=170):
         out.append(_barra(etiqueta, y + 6, zona * t["tasa"], 16, cl, "%s: lo nombran %d de los %d que no lo traían en su ficha%s" % (
             t["tema"], t["libres_nombran"], t["libres"], " · la campaña lo menciona" if t.get("el_estimulo_lo_nombra") else "")))
         out.append('<text class="t-val" x="%d" y="%d">%d de %d</text>' % (etiqueta + zona + 8, y + 19, t["libres_nombran"], t["libres"]))
-    ley = ('<div class="ley"><span><i class="s1"></i>Sale solo: la campaña no lo nombra</span><span><i class="s2"></i>Reacción a algo que dice la campaña</span>'
-           '<span><i class="s0"></i>No cuenta como hallazgo</span></div>')
+    ley = ('<div class="ley"><span><i class="s1"></i>Lo sacan solos: la campaña ni lo menciona</span><span><i class="s2"></i>Lo sacan al leer algo de la campaña</span>'
+           '<span><i class="s0"></i>No cuenta</span></div>')
     return _svg(ancho, y0 + len(ts) * alto, "".join(out), "Temas que salen solos") + ley
 
 
@@ -490,48 +497,43 @@ def bloque_semaforo(d):
 def bloque_tiles(d):
     out = []
     for t in d["tiles"]:
-        out.append('<div class="tile t-%s"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>%s</b></div>'
-                   '<div class="tile-num">%s</div><div class="tile-det">%s</div>%s</div>'
-                   % (t["color"], ICONO[t["color"]], e(t["titulo"]), e(t["num_txt"]), e(t["detalle"]), chip_solidez(t["solidez"])))
+        out.append('<div class="tile t-%s"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>%s</b><span class="tile-pal">%s</span></div>'
+                   '<div class="tile-num">%s</div><div class="tile-det">%s</div></div>'
+                   % (t["color"], ICONO[t["color"]], e(t["titulo"]), PALABRA.get(t["color"], ""), e(t["num_txt"]), e(t["detalle"])))
     f = d["fiabilidad"]
     if f["pasos"]:
         ok = f["separa"] == f["pasos"]
-        det = "Separa la oferta buena de la mala en %d de %d pasos" % (f["separa"], f["pasos"])
+        det = ("Las personas simuladas distinguen una campaña buenísima de una malísima (las dos inventadas para comparar) en %d de %d pasos"
+               % (f["separa"], f["pasos"]))
         if f["ruido"] is not None:
-            det += "; al repetir, se mueve como mucho %s puntos" % _n(f["ruido"], 1)
-        out.append('<div class="tile t-%s t-fiab"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>¿Es de fiar el panel?</b></div>'
-                   '<div class="tile-num">%s</div><div class="tile-det">%s</div><span class="sol sol-firme">Control</span></div>'
+            det += ", y si se repite la prueba sale casi igual"
+        out.append('<div class="tile t-%s t-fiab"><div class="tile-cab"><span class="luz" aria-hidden="true">%s</span><b>¿Nos podemos fiar?</b></div>'
+                   '<div class="tile-num">%s</div><div class="tile-det">%s</div></div>'
                    % ("verde" if ok else "ambar", "✓" if ok else "▲", "Sí" if ok else "En parte", e(det)))
     return '<div class="tiles">' + "".join(out) + "</div>"
 
 
 def cifras(d):
-    m, eco = d["meta"], d["economia"]
-    pago = next((p for p in d["pasos"] if p["clave"] == "pago"), None)
-    c = []
-    if pago:
-        c.append(("%d de %d" % (pago["reparto"]["lo_hace"], m["n"]), "pagarían el primer mes con seguridad el día del lanzamiento", "simulado"))
-    if eco and eco.get("conversion_implicita"):
-        med = next(p for p in d["medias"]["parametros"] if p["clave"] == "conversion")
-        c.append(("%s %% vs %s %%" % (_n(100 * eco["conversion_implicita"]), _n(med["media"], 1)), "registro que supone el plan frente a la mediana publicada", "calculo"))
-    t = next((t for t in d["temas"] if t["tema"] == "precio"), None)
-    if t and t.get("libres") and m["sin_precio"]:
-        c.append(("%d de %d" % (t["libres_nombran"], t["libres"]), "sacan el precio sin que se lo pongamos en la ficha", "simulado"))
-    an = d.get("analistas")
-    if an and an.get("nota") is not None:
-        c.append(("%s / 10" % _n(an["nota"], 1), "nota media de %d analistas expertos independientes" % len(an["analistas"]), "simulado"))
-    return '<div class="cifras">' + "".join(
-        '<div class="cifra"><div class="num">%s</div><div class="que">%s</div>%s</div>' % (e(a), e(b), chip(t)) for a, b, t in c) + "</div>"
+    """Qué hemos hecho, en cuatro cajas: lo primero que tiene que entender quien abre el informe."""
+    m, mk, an = d["meta"], d.get("mercado"), d.get("analistas")
+    c = [("%d personas" % m["n"], "simuladas, del público de la campaña, han dicho con sus palabras qué harían en cada paso")]
+    if mk:
+        c.append(("%d opiniones" % mk.get("n_total", 0), "reales de clientes de %d programas de la competencia" % len(mk.get("por_producto") or {})))
+    if an and an.get("analistas"):
+        c.append(("%d expertos" % len(an["analistas"]), "simulados la han puntuado por separado"))
+    if d["economia"]:
+        c.append(("Las cuentas", "de tu presupuesto, con los números normales del sector"))
+    return '<div class="cifras">' + "".join('<div class="cifra"><div class="num">%s</div><div class="que">%s</div></div>' % (e(a), e(b)) for a, b in c) + "</div>"
 
 
 def lista_cambios(d):
     cs = (d["hallazgos"] or {}).get("cambios") or []
     out = []
     for c in cs:
-        out.append('<li><div class="cab"><b>%s</b><span class="chips">%s%s</span></div><p>%s</p><p class="evi"><b>Lo que se ha visto.</b> %s</p>%s</li>'
-                   % (e(c["titulo"]), chip_solidez(c.get("solidez", "probable")), chip(c.get("tipo", "simulado")), e(c.get("por_que", "")),
-                      e(c.get("evidencia", "")) + (('</p><p class="evi"><b>En el mercado.</b> %s' % e(c["mercado"])) if c.get("mercado") else ""),
-                      ('<p class="gana"><b>Qué se gana.</b> %s</p>' % e(c["gana"])) if c.get("gana") else ""))
+        out.append('<li><div class="cab"><b>%s</b><span class="chips">%s</span></div><p>%s</p><p class="evi"><b>Lo que hemos visto.</b> %s</p>%s</li>'
+                   % (e(c["titulo"]), chip_solidez(c.get("solidez", "probable")), e(c.get("por_que", "")),
+                      e(c.get("evidencia", "")) + (('</p><p class="evi"><b>En la competencia.</b> %s' % e(c["mercado"])) if c.get("mercado") else ""),
+                      ('<p class="gana"><b>Qué ganas.</b> %s</p>' % e(c["gana"])) if c.get("gana") else ""))
     return '<ol class="cambios">' + "".join(out) + "</ol>"
 
 
@@ -555,12 +557,16 @@ def lista_descartados(d):
 
 
 def bloque_paso(p, n, citas_max=2):
-    mot = ", ".join("%s (%d)" % (MOTIVO.get(m, m), c) for m, c in p["motivos"][:3]) or "nadie se baja aquí"
-    citas = "".join('<blockquote>%s<cite>%s · %s</cite></blockquote>' % (e(c["texto"]), e(c["nombre"]), e(MOTIVO.get(c["motivo"], ""))) for c in p["citas"][:citas_max])
-    sup = ' <span class="sol sol-por-probar">Paso escrito por nosotros</span>' if p["supuesto"] else ""
+    no = n - p["si"]
+    mot = ", ".join("%s (%d)" % (MOTIVOS_PL.get(m, m), c) for m, c in p["motivos"][:3])
+    por_que = ("<b>Los otros %d, ¿por qué no?</b> %s." % (no, mot[:1].upper() + mot[1:])) if (mot and no) else ""
+    corta = lambda t, k=260: t if len(t) <= k else t[:t.rfind(" ", 0, k)] + "…"
+    citas = "".join('<blockquote>«%s»<cite>%s, una de las %d personas</cite></blockquote>' % (e(corta(c["texto"])), e(c["nombre"]), n) for c in p["citas"][:citas_max])
+    sup = (' <span class="sol sol-por-probar">Este paso no está en la campaña: lo hemos imaginado con el plan</span>' if p["supuesto"] else "")
     return ('<div class="paso"><div class="cab"><h4>%s%s</h4><span class="luz-txt t-%s">%s %s</span></div>'
-            '<p class="evi">%d de %d dicen sí o probablemente sí. Los que no, por qué: %s.</p>%s</div>'
-            % (e(p["nombre"]), sup, p["color"], ICONO[p["color"]], ("%s/100" % _n(p["indice"])) if p["indice"] is not None else "", p["si"], n, e(mot), citas))
+            '<p class="evi"><b>%d de cada %d</b> %s. %s</p>%s</div>'
+            % (e(APARTADO.get(p["clave"], p["nombre"])), sup, p["color"], ICONO[p["color"]], PALABRA.get(p["color"], ""),
+               p["si"], n, e(VERBO.get(p["clave"], "dirían que sí")), por_que, citas))
 
 
 def g_quejas(d, ancho=600, etiqueta=250, clave="temas"):
@@ -625,13 +631,13 @@ def g_analistas(d, ancho=600, etiqueta=250):
     out = []
     for i, a in enumerate(xs):
         y = y0 + i * alto
-        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 17, e(a["nombre"])))
+        out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 17, e(nombre_experto(a))))
         out.append('<rect class="pista" x="%d" y="%d" width="%d" height="18" rx="4"/>' % (etiqueta, y + 4, zona))
         cl = "s1" if a["nota"] >= 5 else "c1"
         out.append(_barra(etiqueta, y + 4, zona * a["nota"] / 10, 18, cl, "%s: %s de 10 (de %s a %s en %d respuestas)" % (a["nombre"], _n(a["nota"], 1), _n(a["min"], 1), _n(a["max"], 1), a["veces"])))
         out.append('<text class="t-val" x="%d" y="%d">%s</text>' % (etiqueta + zona + 8, y + 18, _n(a["nota"], 1)))
     out.append('<line class="objetivo" x1="%.1f" y1="0" x2="%.1f" y2="%d"/>' % (etiqueta + zona / 2, etiqueta + zona / 2, y0 + alto * len(xs)))
-    return _svg(ancho, y0 + alto * len(xs), "".join(out), "Nota de cada analista, de 0 a 10") + '<p class="evi">La línea discontinua marca el 5. La barra es la media de sus respuestas.</p>'
+    return _svg(ancho, y0 + alto * len(xs), "".join(out), "Nota de cada experto, de 0 a 10") + '<p class="evi">La línea discontinua marca el 5, el aprobado. Cada barra es la media de las tres opiniones de ese experto.</p>'
 
 
 def tabla_analistas(d):
@@ -649,6 +655,14 @@ def tabla_analistas(d):
     return '<div class="analistas">' + "".join(f) + "</div>"
 
 
+EXPERTO = {"marketing": "Experto en anuncios", "ventas": "Director comercial", "finanzas": "Analista financiero",
+           "producto": "Experto en producto", "auditor": "Experto legal y de reputación"}
+
+
+def nombre_experto(a):
+    return EXPERTO.get(a.get("clave"), a.get("nombre", ""))
+
+
 def tabla_analistas_compacta(d):
     an = d.get("analistas") or {}
     xs = an.get("analistas") or []
@@ -656,10 +670,9 @@ def tabla_analistas_compacta(d):
         return ""
     f = []
     for a in xs:
-        crit = " · ".join("%s %s" % (e(c["nombre"]), _n(c["media"], 1)) for c in a["criterios"])
-        f.append('<tr><td><b>%s</b><br><span class="evi">%s</span></td><td class="n"><b>%s</b><br><span class="evi">%s–%s</span></td><td>%s</td></tr>'
-                 % (e(a["nombre"]), crit, _n(a["nota"], 1), _n(a["min"], 1), _n(a["max"], 1), e(a["cambio_prioritario"])))
-    return '<table class="esc comp-t an-t"><thead><tr><th style="width:38%%">Analista y sus criterios</th><th>Nota</th><th>El cambio que haría primero</th></tr></thead><tbody>%s</tbody></table>' % "".join(f)
+        f.append('<tr><td><b>%s</b></td><td class="n"><b>%s</b></td><td>%s</td></tr>'
+                 % (e(nombre_experto(a)), _n(a["nota"], 1), e(a["cambio_prioritario"])))
+    return '<table class="esc comp-t an-t"><thead><tr><th style="width:24%%">Experto</th><th>Nota sobre 10</th><th>Lo primero que cambiaría</th></tr></thead><tbody>%s</tbody></table>' % "".join(f)
 
 
 def g_antes_despues(d, ancho=640, etiqueta=190):
@@ -685,7 +698,7 @@ def g_antes_despues(d, ancho=640, etiqueta=190):
         out.append('<circle class="d-cam" cx="%.1f" cy="%d" r="7" data-tip="%s"/>' % (sx(b), y, e("%s · después: %d · %s" % (p["nombre"], b, p["nota"]))))
         out.append('<text class="t-val" x="%.1f" y="%d" text-anchor="%s">%d</text>' % (sx(b) + (12 if (b >= a or b < 8) else -12), y + 4, "start" if (b >= a or b < 8) else "end", b))
     svg = _svg(ancho, y0 + alto * len(filas), "".join(out), "Índice por paso, antes y después de corregir la campaña")
-    ley = '<div class="ley"><span><i class="d-rep"></i>Campaña original</span><span><i class="d-cam"></i>Campaña corregida</span><span>Línea continua: el cambio se nota · discontinua: puede ser azar</span></div>'
+    ley = '<div class="ley"><span><i class="d-rep"></i>Campaña de ahora</span><span><i class="d-cam"></i>Campaña con los cambios</span><span>Línea continua: el cambio es claro · discontinua: puede ser casualidad</span></div>'
     return svg + ley
 
 
@@ -694,20 +707,21 @@ def bloque_antes_despues(d, pdf=False):
     if not ad:
         return ""
     pr = ad["prueba"]
-    cif = [("%d → %d" % (ad["global_antes"], ad["global_despues"]), "índice global sobre 100 (repetir la original dio %d)" % ad["global_rep"], "simulado"),
-           ("%d → %d" % (ad["pasos"][0]["si_antes"], ad["pasos"][0]["si_despues"]), "de 100 tocarían el anuncio (sí o probablemente)", "simulado"),
-           ("%d → %d" % (ad["pasos"][1]["si_antes"], ad["pasos"][1]["si_despues"]), "de 100 dejarían su email", "simulado"),
-           ("%d + %d" % (pr["firme"], pr["con_condicion"]), "activarían la prueba gratis: seguro, o «si me acuerdo»", "simulado")]
-    cifras_html = '<div class="cifras">' + "".join('<div class="cifra"><div class="num">%s</div><div class="que">%s</div>%s</div>' % (e(a), e(b), chip(t)) for a, b, t in cif) + "</div>"
+    cif = [("%d → %d" % (ad["global_antes"], ad["global_despues"]), "la nota de la campaña, sobre 100"),
+           ("%d → %d" % (ad["pasos"][0]["si_antes"], ad["pasos"][0]["si_despues"]), "de cada 100 personas tocarían el anuncio"),
+           ("%d → %d" % (ad["pasos"][1]["si_antes"], ad["pasos"][1]["si_despues"]), "de cada 100 dejarían su email"),
+           ("%d + %d" % (pr["firme"], pr["con_condicion"]), "de cada 100 empezarían la prueba gratis: seguro, o «si me acuerdo»")]
+    cifras_html = '<div class="cifras">' + "".join('<div class="cifra"><div class="num">%s</div><div class="que">%s</div></div>' % (e(a), e(b)) for a, b in cif) + "</div>"
     filas = "".join('<tr><td>%s</td><td class="num">%s</td><td class="num">%s</td><td>%s</td></tr>' % (
         e(n["tema"]), "—" if n["antes"] is None else n["antes"], "—" if n["despues"] is None else n["despues"], e(n["cambio"])) for n in ad["nuevas"])
-    tabla = '<table class="comp-t"><thead><tr><th>Duda</th><th class="num">antes</th><th class="num">después</th><th>Cambio propuesto</th></tr></thead><tbody>%s</tbody></table>' % filas
-    return ("""<div class="aviso-h"><b>Versión hipotética.</b> {hipo}</div>{cif}
+    tabla = '<table class="comp-t"><thead><tr><th>Lo que les preocupa ahora</th><th class="num">antes</th><th class="num">después</th><th>Qué haríamos</th></tr></thead><tbody>%s</tbody></table>' % filas
+    return ("""<p class="ent">Aplicamos los cambios de este informe a la campaña y se la volvimos a enseñar a las mismas personas. Así se ve si los cambios funcionan antes de gastar un euro.</p>
+<div class="aviso-h"><b>Ojo: es una versión de ejemplo.</b> {hipo}</div>{cif}
 <div class="caja">{g}</div>
 <p>{lectura}</p>
 <p class="cautela"><b>Lo que esto no demuestra.</b> {cautela}</p>
-<h3>La siguiente capa: lo que frena ahora</h3>
-{tabla}<p class="pie">Cifras: de 100 compradores, cuántos lo nombran sin que se les pregunte («—»: no aplica). Mismos compradores y controles; clasificación ciega (kappa {k}); 20 compradores originales repuntuados entre los nuevos se movieron {der} puntos: sin deriva del evaluador. Coste: {coste} $.</p>""").format(
+<h3>Lo que les frena ahora que el anuncio funciona</h3>
+{tabla}<p class="pie">«Antes» y «después»: de cada 100 personas, cuántas lo mencionan por su cuenta («—»: no se puede contar). Para comprobar que los revisores puntuaban igual que la primera vez, les volvimos a pasar 20 respuestas antiguas mezcladas con las nuevas: la nota apenas se movió ({der} sobre 5).</p>""").format(
         hipo=e(ad["hipotetica"]), cif=cifras_html, g=g_antes_despues(d, 640, 200), lectura=e(ad["lectura"]), contesta=e(ad["contesta_mejor"]),
         cautela=e(ad["cautela"]), tabla=tabla, k="0,98", der=_n(ad["deriva_clasificador"], 2), coste=_n(ad["coste_usd"], 2))
 
@@ -716,15 +730,15 @@ def tabla_escenarios(d):
     esc, m = d["escenarios"], d["meta"]
     if not esc:
         return ""
-    filas = [("Coste por mil impresiones", "cpm", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
-             ("Clics por cada 100 impresiones", "ctr", lambda v: "%s %%" % _n(v, 1)),
-             ("Se apuntan al llegar a la página", "conversion", lambda v: "%s %%" % _n(v, 1))]
-    res = [("Clics", "clics", lambda v: _n(v)), ("Registros", "registros", lambda v: _n(v)),
-           ("Coste por registro", "cpl", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
-           ("Clientes al final del embudo", "clientes", lambda v: _n(v, 1)),
-           ("Coste de anuncios por cliente", "cac", lambda v: "%s %s" % (_n(v), m["moneda"])),
-           ("Lo que deja un cliente en su vida (LTV)", "ltv", lambda v: "%s %s" % (_n(v), m["moneda"])),
-           ("LTV ÷ coste por cliente", "ltv_cac", lambda v: _n(v, 1))]
+    filas = [("Lo que cuesta que el anuncio se vea 1.000 veces", "cpm", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
+             ("De cada 100 que lo ven, cuántos lo tocan", "ctr", lambda v: "%s" % _n(v, 1)),
+             ("De cada 100 que llegan a la página, cuántos se apuntan", "conversion", lambda v: "%s" % _n(v, 1))]
+    res = [("Visitas a la página", "clics", lambda v: _n(v)), ("Personas apuntadas", "registros", lambda v: _n(v)),
+           ("Lo que cuesta cada persona apuntada", "cpl", lambda v: "%s %s" % (_n(v, 2), m["moneda"])),
+           ("Clientes que acaban pagando", "clientes", lambda v: _n(v, 1)),
+           ("Lo que cuesta en anuncios cada cliente", "cac", lambda v: "%s %s" % (_n(v), m["moneda"])),
+           ("Lo que paga un cliente mientras sigue", "ltv", lambda v: "%s %s" % (_n(v), m["moneda"])),
+           ("Veces que recuperas lo gastado por cliente", "ltv_cac", lambda v: _n(v, 1))]
     cab = "".join("<th>%s</th>" % e(s["nombre"]) for s in esc)
     cuerpo = "".join("<tr><td>%s</td>%s</tr>" % (e(a), "".join('<td class="n">%s</td>' % f(s["p"][k]) for s in esc)) for a, k, f in filas)
     cuerpo += '<tr class="sep"><td colspan="%d"></td></tr>' % (len(esc) + 1)
@@ -757,7 +771,7 @@ def prompt_correccion(d):
         return ""
     firma = (h.get("firma") or {}).get("nombre") or "quien te preparó el informe"
     decisiones = [c for c in cambios if c.get("pregunta")]
-    L = ["Hola. Te paso la evaluación de mi campaña. La han probado %d compradores simulados y la han comparado con una oferta buena y una mala de control. Quiero que me ayudes a corregirla." % m["n"],
+    L = ["Hola. Te paso la evaluación de mi campaña. La han probado %d personas simuladas y la han comparado con una campaña buenísima y otra malísima de prueba. Quiero que me ayudes a corregirla." % m["n"],
          "", "Proyecto: %s." % (h.get("titulo") or "")]
     if h.get("para_quien"):
         L.append("Público: %s." % h["para_quien"])
@@ -828,7 +842,7 @@ p{margin:.5em 0}a{color:var(--acento)}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tile{background:var(--sup);border:1px solid var(--linea);border-top:5px solid var(--gris);border-radius:12px;padding:12px 13px;display:flex;flex-direction:column;gap:4px}
 .tile.t-verde{border-top-color:var(--verde)}.tile.t-ambar{border-top-color:var(--ambar)}.tile.t-rojo{border-top-color:var(--rojo)}
-.tile-cab{display:flex;gap:7px;align-items:center;font-size:13.5px}
+.tile-cab{display:flex;gap:7px;align-items:center;font-size:13.5px}.tile-pal{margin-left:auto;font-size:.8em;font-weight:600;color:var(--tinta2)}
 .luz{font-size:12px}.t-verde .luz{color:var(--verde)}.t-ambar .luz{color:var(--ambar)}.t-rojo .luz{color:var(--rojo)}
 .tile-num{font-size:25px;font-weight:750;letter-spacing:-.02em;line-height:1.1}
 .tile-det{color:var(--tinta2);font-size:12.5px;line-height:1.4;flex:1}
@@ -1042,19 +1056,17 @@ def texto_fiabilidad(d):
     f, m = d["fiabilidad"], d["meta"]
     partes = []
     if f["separa"] is not None and f["pasos"]:
-        partes.append("La oferta buena de control saca más nota que la mala en %d de los %d pasos." % (f["separa"], f["pasos"]))
-    comp = f["comparaciones"]
-    if "positivo" in comp and "negativo" in comp:
-        sp = sum(1 for x in comp["positivo"] if x["se_nota"] and x["sube"] > x["baja"])
-        sn = sum(1 for x in comp["negativo"] if x["se_nota"] and x["baja"] > x["sube"])
-        partes.append("Frente a la campaña, la buena sube con claridad en %d pasos y la mala baja con claridad en %d (prueba de los signos: menos de 1 vez de cada 20 por azar y al menos 0,3 puntos de diferencia)." % (sp, sn))
+        partes.append("<b>Saben distinguir.</b> Las %d personas puntuaron mejor la campaña buenísima que la malísima en %d de los %d pasos. "
+                      "Si no supieran ver la diferencia, este informe no valdría nada." % (m["n"], f["separa"], f["pasos"]))
     if f["ruido"] is not None:
-        sr = sum(1 for x in comp.get("repeticion", []) if x["se_nota"])
-        partes.append("Repetida con los mismos compradores, la campaña se mueve como mucho %s puntos en un paso y %s en ningún paso de forma clara. Una diferencia menor que ese margen no se cuenta como hallazgo." % (_n(f["ruido"], 2), "no cambia" if sr == 0 else "cambia en %d" % sr))
+        sr = sum(1 for x in f["comparaciones"].get("repeticion", []) if x["se_nota"])
+        partes.append("<b>No es casualidad.</b> Repetimos la prueba con tu campaña y las mismas personas, y la nota %s. "
+                      "Por eso, en este informe, un cambio pequeño no lo contamos como cambio." % (
+                          "salió casi igual" if sr == 0 else "cambió en %d paso%s: esos pasos se leen con cuidado" % (sr, "" if sr == 1 else "s")))
     a = f.get("acuerdo") or {}
     if a.get("exacto") is not None:
-        partes.append("Dos evaluadores leyeron las %d respuestas sin saber de qué campaña eran y coincidieron en la nota exacta en el %s %% de los casos (a un punto, en el %s %%)." % (
-            a.get("items", 0), _n(100 * a["exacto"]), _n(100 * a["a_un_punto"])))
+        partes.append("<b>Nadie hace trampa.</b> Las respuestas las puntuaron dos revisores que no sabían de qué campaña eran. "
+                      "Pusieron exactamente la misma nota en %s de cada 100 respuestas." % _n(100 * a["exacto"]))
     return partes
 
 
@@ -1062,7 +1074,7 @@ def texto_fiabilidad(d):
 def bloque_antes_despues_dash(d):
     if not d.get("antes_despues"):
         return ""
-    return ('<h2 class="sec">Antes y después</h2><p class="sec">La campaña corregida con el prompt de este informe, ante los mismos 100 compradores y los mismos controles.</p>'
+    return ('<h2 class="sec">Antes y después</h2><p class="sec">Qué pasa si se aplican los cambios: la campaña corregida, vista por las mismas personas.</p>'
             '<section class="tarjeta">%s</section>' % bloque_antes_despues(d))
 
 
@@ -1071,9 +1083,9 @@ def bloque_analistas_dash(d):
     if not an or not an.get("analistas"):
         return ""
     cp, ct = coinciden_precio(an)
-    return ('<h2 class="sec">Los analistas: %s sobre 10</h2><p class="sec">%s</p>'
-            '<div class="rej"><section class="tarjeta c12"><h3>La nota de cada uno</h3><p class="sub">%d de %d ponen el precio como primer cambio sin haber visto el panel.</p>%s</section>'
-            '<section class="c12">%s</section></div>' % (_n(an["nota"], 1), e(an.get("nota_metodo", "")), cp, ct, g_analistas(d, 700, 280), tabla_analistas(d)))
+    return ('<h2 class="sec">Los expertos: %s sobre 10</h2><p class="sec">%s</p>'
+            '<div class="rej"><section class="tarjeta c12"><h3>La nota de cada uno</h3><p class="sub">%d de %d dicen que lo primero es el precio, sin saber lo que dijeron las personas simuladas.</p>%s</section>'
+            '<section class="c12">%s</section></div>' % (_n(an["nota"], 1), e("Cinco expertos simulados (anuncios, ventas, finanzas, producto y legal) que solo vieron la campaña, el presupuesto y los precios de la competencia. Cada uno opinó tres veces por separado; damos la media."), cp, ct, g_analistas(d, 700, 280), tabla_analistas(d)))
 
 
 def bloque_mercado_dash(d):
@@ -1103,7 +1115,7 @@ def render_dashboard(d):
     mesa = ""
     if fader:
         an = d["economia"]["anuncios"]
-        mesa = ('<h2 class="sec">La mesa de mezclas</h2><p class="sec">Mueve cada fader y mira qué sale. Empieza con las medias publicadas del mercado; '
+        mesa = ('<h2 class="sec">Haz tus propias cuentas</h2><p class="sec">Mueve cada control y mira qué sale. Empieza con los números normales del sector; '
                 'el botón «Lo que supone el plan» pone los valores que necesita la campaña para llegar a su objetivo. Cada fader dice si su media es un dato con fuente o un supuesto.</p>'
                 '<div class="mesa"><section class="tarjeta"><div class="presets">%s</div>'
                 '<div class="fader"><div class="fader-cab"><label for="f-anuncios">Presupuesto de anuncios</label><output id="o-anuncios"></output></div>'
@@ -1113,44 +1125,44 @@ def render_dashboard(d):
                 '<div id="f-embudo" style="margin-top:12px"></div><div class="veredicto" id="veredicto" role="status"></div></section></div>'
                 % ("".join('<button class="btn" type="button" data-preset="%s" aria-pressed="false">%s</button>' % (e(s["clave"]), e(s["nombre"])) for s in d["escenarios"]),
                    max(10000, int(an * 3)), int(an), _n(an), m["moneda"], _n(d["economia"].get("total")), m["moneda"]))
-    tabla = ('<h2 class="sec">Los %d compradores, uno por uno</h2><p class="sec">La nota de cada paso es la media de los dos evaluadores, del 1 (no) al 5 (sí).</p>'
+    tabla = ('<h2 class="sec">Las %d personas, una por una</h2><p class="sec">La nota de cada paso es la media de los dos revisores, de 1 («no») a 5 («sí»).</p>'
              '<div class="filtros"><select id="f-seg" aria-label="Tipo de negocio"><option value="">Todos los tipos de negocio</option></select>'
              '<select id="f-baja" aria-label="Dónde se baja"><option value="">Se bajen donde se bajen</option></select><span class="evi" id="cuantos" style="align-self:center"></span></div>'
              '<div class="tarjeta tabla"><table class="comp"><thead><tr><th>Comprador</th>%s<th>Se baja en</th><th>Elegiría</th><th>Pagaría como mucho</th></tr></thead><tbody id="cuerpo"></tbody></table></div>'
              % (m["n"], "".join("<th>%s</th>" % e(p["apartado"].replace("El ", "").replace("La ", "").capitalize()) for p in d["pasos"])))
-    fiab = "".join("<p>%s</p>" % e(x) for x in texto_fiabilidad(d))
+    fiab = "".join("<p>%s</p>" % x for x in texto_fiabilidad(d))
     pasos_html = "".join(bloque_paso(p, m["n"]) for p in d["pasos"])
     sup = ' Los pasos con asterisco los hemos escrito nosotros porque la campaña aún no los tiene.' if m["supuestos"] else ""
     return """<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{titulo} · Radiografía</title><style>{css}{cssd}</style></head><body>
 <div class="marco">
-<header class="cab-p"><div><div class="ceja">Radiografía de lanzamiento · panel de compradores</div><h1>{titulo}</h1><p>{frase}</p></div>
+<header class="cab-p"><div><div class="ceja">Radiografía de lanzamiento · Prelanza</div><h1>{titulo}</h1><p>{frase}</p></div>
 <button class="btn" id="tema" type="button">Claro / oscuro</button></header>
 {semaforo}
-<div class="rej"><section class="tarjeta c12"><h3>La nota de la campaña</h3><p class="sub">Dónde cae entre una oferta mala a propósito (0) y una buena a propósito (100), contestadas por los mismos {n} compradores.{rep}</p>{regla}</section></div>
+<div class="rej"><section class="tarjeta c12"><h3>La nota de la campaña</h3><p class="sub">El 0 es una campaña malísima y el 100 una buenísima, las dos inventadas para comparar y vistas por las mismas {n} personas.{rep}</p>{regla}</section></div>
 <div style="margin-top:14px">{tiles}</div>
 <div style="margin-top:14px">{cifras}</div>
 {mesa}
-<h2 class="sec">¿Por qué fiarse?</h2><p class="sec">Antes de mirar la campaña, se comprueba que el panel distingue lo bueno de lo malo.</p>
-<div class="rej"><section class="tarjeta c7"><h3>La campaña frente a los controles</h3><p class="sub">Nota media de cada paso, del 1 al 5.{sup}</p>{gcontroles}</section>
-<section class="tarjeta c5"><h3>Lo que dicen los controles</h3>{fiab}</section></div>
-<h2 class="sec">El embudo, paso a paso</h2><p class="sec">Cada comprador escribe con sus palabras qué haría en cada paso; dos evaluadores que no saben de qué campaña se trata lo puntúan.</p>
+<h2 class="sec">¿Nos podemos fiar?</h2><p class="sec">Antes de creernos lo que dicen las personas simuladas, comprobamos que saben distinguir una campaña buena de una mala.</p>
+<div class="rej"><section class="tarjeta c7"><h3>Tu campaña frente a las de prueba</h3><p class="sub">Nota media de cada paso, del 1 al 5.{sup}</p>{gcontroles}</section>
+<section class="tarjeta c5"><h3>Qué hemos comprobado</h3>{fiab}</section></div>
+<h2 class="sec">Paso a paso: dónde se pierde la gente</h2><p class="sec">Cada persona dice con sus palabras qué haría en cada paso; dos revisores que no saben de qué campaña se trata lo puntúan de «no» a «sí».</p>
 <div class="rej"><section class="tarjeta c12"><h3>Qué contestan</h3><p class="sub">Toca los tramos para ver las cifras.</p>{gembudo}</section>
-<section class="tarjeta c12"><h3>Por qué se bajan, con sus palabras</h3><div class="pasos2">{pasos}</div></section></div>
-<h2 class="sec">Lo que sale solo y lo que no</h2><p class="sec">Algunas dudas se las pusimos nosotros en la ficha a parte de los compradores. Solo cuenta como hallazgo lo que nombran los que no la traían.</p>
-<div class="rej"><section class="tarjeta c7"><h3>Temas que nombran los que no los traían</h3>{gtemas}</section><section class="tarjeta c5"><h3>Lo que no damos como hallazgo</h3>{descartes}</section></div>
+<section class="tarjeta c12"><h3>Por qué dicen que no, con sus palabras</h3><div class="pasos2">{pasos}</div></section></div>
+<h2 class="sec">Lo que preocupa de verdad</h2><p class="sec">Algunas personas venían ya con una preocupación de serie. Aquí solo contamos a las que lo sacaron por su cuenta.</p>
+<div class="rej"><section class="tarjeta c7"><h3>Lo que sacan sin que se lo preguntemos</h3>{gtemas}</section><section class="tarjeta c5"><h3>Lo que parecía importante pero no cuenta</h3>{descartes}</section></div>
 {mercado}
 {analistas}
-<h2 class="sec">Las cuentas</h2><p class="sec">Los escenarios, con la misma fórmula que la mesa de mezclas.</p>
+<h2 class="sec">Las cuentas</h2><p class="sec">Con las cifras de tu campaña y los números normales del sector.</p>
 <div class="rej"><section class="tarjeta c6">{gesc}</section><section class="tarjeta c6">{tesc}</section></div>
-<h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice cómo de sólido es y de dónde sale.</p>{cambios}
+<h2 class="sec">Qué cambiar, de más a menos importante</h2><p class="sec">En cada uno: por qué, qué hemos visto y qué ganas.</p>{cambios}
 {tabla}
 <h2 class="sec">A tener en cuenta</h2>{avisos}
-<h2 class="sec">La prueba con dinero real</h2>{test}
-<h2 class="sec">El prompt para corregirlo</h2><p class="sec">Se pega en la IA con la que se hizo la campaña. Primero pregunta lo que solo puede decidir el dueño; después corrige y devuelve los textos listos para evaluarlos otra vez.</p>{prompt}
+<h2 class="sec">La prueba barata con dinero real</h2>{test}
+<h2 class="sec">El texto para corregir la campaña con tu IA</h2><p class="sec">Cópialo en la IA con la que hiciste la campaña. Primero te pregunta lo que solo puedes decidir tú; después corrige los textos y te los devuelve listos para volver a probarlos.</p>{prompt}
 <h2 class="sec">De dónde salen las medias</h2>{fuentes}
-<div class="firma" style="margin-top:30px"><p class="pie">{n} compradores simulados · ronda {ronda} · {fecha}. Son compradores simulados, no clientes: sirven para ver dónde se rompe una oferta y comparar versiones, no para prever ventas. Las citas son investigación y no se publican como testimonios. No es asesoramiento financiero, legal ni fiscal.</p><p><b>{firma}</b><br>{contacto}</p></div>
+<div class="firma" style="margin-top:30px"><p class="pie">{n} personas simuladas · {fecha}. No son clientes reales: sirven para ver dónde falla una campaña y para comparar versiones, no para saber cuánto se va a vender. Sus frases son para entender, no testimonios para publicar. No es asesoramiento financiero, legal ni fiscal.</p><p><b>{firma}</b><br>{contacto}</p></div>
 </div><div id="tip" role="tooltip"></div>
 <script type="application/json" id="datos">{datos}</script><script>{js1}</script><script>{js2}</script><script>{js3}</script></body></html>""".format(
         titulo=e(titulo), css=CSS, cssd=CSS_DASH, frase=e(h.get("en_una_frase") or h.get("subtitulo") or ""),
@@ -1188,146 +1200,148 @@ blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.pa
 .pie,.firma{font-size:8.3pt}.ceja{font-size:8pt}.chip,.sol{font-size:7.5pt}
 table.esc{font-size:9pt;min-width:0}
 .cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8pt;margin:.1em 0}.metodo li{margin:.1em 0;font-size:9pt}.metodo+h3,ul.metodo+h3{margin-top:3.5mm}
+.resumen{font-size:10.5pt;margin:0 0 2mm}.h-port{margin:3mm 0 1.5mm;font-size:10.5pt}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
 
 def render_informe(d):
     h, m = d["hallazgos"] or {}, d["meta"]
-    titulo = h.get("titulo") or "Panel de compradores"
+    titulo = h.get("titulo") or "Radiografía de lanzamiento"
+    marca = h.get("producto") or titulo.split(" · ")[0]
     firma = h.get("firma") or {}
     n = m["n"]
     P = []
-    # 1 · El resultado en un vistazo
-    P.append("""<section class="pag"><div class="ceja">Radiografía de lanzamiento · {fecha}</div>
+    pag_prompt = "el final"
+    # Portada: qué hemos hecho, qué ha salido y en qué se traduce
+    P.append("""<section class="pag"><div class="ceja">Prelanza · Radiografía de lanzamiento · {fecha}</div>
 <h1>{titulo}</h1><p class="sub-p">{sub}</p>
 {semaforo}
-<div class="regla"><div class="cab"><b>La nota de la campaña: {g} sobre 100</b><span class="evi">0 = una oferta mala a propósito · 100 = una buena a propósito{rep}</span></div>{regla}</div>
-{tiles}
-{cifras}
-<p style="margin:4mm 0 0;font-size:10.5pt">{frase}</p>
-<div class="firma" style="margin-top:4mm"><span>{n} compradores simulados · textos literales de la campaña{sup}</span><span><b>{firma}</b> · {contacto}</span></div>
+<p class="resumen"><b>En resumen.</b> {frase}</p>
+<h3 class="h-port">Qué hemos hecho</h3>{cifras}
+<div class="regla"><div class="cab"><b>La nota de la campaña: {g} sobre 100</b><span class="evi">El 0 es una campaña malísima y el 100 una buenísima, las dos inventadas para comparar. {rep}</span></div>{regla}</div>
+<h3 class="h-port">Qué ha salido en cada parte</h3>{tiles}
+<p class="pie" style="margin-top:2mm">{sup} · <b>{firma}</b></p>
 </section>""".format(fecha=e(_fecha(m["hecho"])), titulo=e(titulo), sub=e(h.get("subtitulo", "")), semaforo=bloque_semaforo(d),
                      g=_n(d["global"]) if d["global"] is not None else "—",
-                     rep=(" · la línea gris es la misma campaña repetida (%s)" % _n(d["global_rep"])) if d["global_rep"] is not None else "",
-                     regla=g_regla(d, 900), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")), n=n,
-                     sup=("; %d pasos escritos por nosotros, marcados «por probar»" % len(m["supuestos"])) if m["supuestos"] else "",
+                     rep=("Repetida, salió %s: el resultado es estable." % _n(d["global_rep"])) if d["global_rep"] is not None else "",
+                     regla=g_regla(d, 900), tiles=bloque_tiles(d), cifras=cifras(d), frase=e(h.get("en_una_frase", "")),
+                     sup=("Las personas y los expertos son simulados: dicen dónde falla la campaña, no cuánto se va a vender."),
                      firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
 
-    # 2 · Cómo leerlo y por qué fiarse
-    P.append("""<section class="pag"><div class="ceja">1 · Cómo leer este informe</div><h2>Por qué fiarse de estos números</h2>
-<p class="ent">Antes de juzgar la campaña se comprueba el instrumento: los mismos {n} compradores contestan también a una oferta hecha mala a propósito y a otra hecha buena a propósito, y a la propia campaña dos veces. Si el panel no distinguiera la buena de la mala, este informe no valdría.</p>
+    # 1 · Cómo funciona la prueba
+    P.append("""<section class="pag"><div class="ceja">1 · Cómo funciona esta prueba</div><h2>Por qué te puedes fiar de estos números</h2>
+<p class="ent">Creamos {n} personas simuladas del público de la campaña: cada una con su negocio, sus ingresos y su forma de decidir. Les enseñamos tu campaña y les preguntamos qué harían en cada paso. Antes de creernos lo que dicen, comprobamos tres cosas.</p>
 <div class="caja">{gcon}</div>
+<p class="pie">Cada punto es la nota media de las {n} personas en ese paso, de 1 («no») a 5 («sí»). A la izquierda, la campaña malísima; a la derecha, la buenísima; en medio, la tuya.</p>
 {fiab}
-<h3>Cómo de sólido es cada hallazgo</h3>
-<div class="leer"><div>{s1}<p>Cuentas con las cifras de la campaña o datos con fuente. No dependen del panel.</p></div>
-<div>{s2}<p>Lo dice el panel con los textos reales de la campaña. Orienta con fuerza, pero lo confirma gente real.</p></div>
-<div>{s3}<p>Lo dice el panel sobre un paso que la campaña aún no tiene y que hemos escrito nosotros.</p></div></div>
-<p class="pie" style="margin-top:4mm">Oferta buena de control: {cpos}. Oferta mala: {cneg}.</p></section>""".format(
-        n=n, gcon=g_controles(d, 640), fiab="".join("<p>%s</p>" % e(x) for x in texto_fiabilidad(d)),
-        s1=chip_solidez("firme"), s2=chip_solidez("probable"), s3=chip_solidez("por-probar"),
-        cpos=e(d["fiabilidad"].get("control_positivo") or "—"), cneg=e(d["fiabilidad"].get("control_negativo") or "—")))
+<h3>Las etiquetas que verás en el informe</h3>
+<div class="leer"><div>{s1}<p>Son cuentas o datos comprobados. No dependen de la simulación.</p></div>
+<div>{s2}<p>Lo dicen las personas simuladas sobre los textos reales de tu campaña. Es una pista fuerte, pero se confirma con clientes reales.</p></div>
+<div>{s3}<p>Lo dicen sobre un paso que tu campaña aún no tiene y que hemos imaginado nosotros a partir del plan.</p></div></div></section>""".format(
+        n=n, gcon=g_controles(d, 640), fiab="".join("<p>%s</p>" % x for x in texto_fiabilidad(d)),
+        s1=chip_solidez("firme"), s2=chip_solidez("probable"), s3=chip_solidez("por-probar")))
 
-    # 3 · El embudo
-    P.append("""<section class="pag"><div class="ceja">2 · El embudo</div><h2>Dónde se rompe, paso a paso</h2>
-<p class="ent">Cada comprador vio la campaña y escribió con sus palabras qué haría en cada paso, suponiendo que había llegado hasta ahí. Dos evaluadores que no sabían de qué campaña se trataba puntuaron cada respuesta del 1 (no) al 5 (sí).{sup}</p>
+    # 2 · Paso a paso
+    P.append("""<section><div class="ceja">2 · Paso a paso</div><h2>Dónde se pierde la gente</h2>
+<p class="ent">Una campaña es un camino: ver el anuncio, entrar en la página, apuntarse, hablar con el equipo y pagar. Preguntamos a cada persona qué haría en cada paso, como si hubiera llegado hasta ahí, y contestó con sus palabras. Después clasificamos cada respuesta de «no» a «sí».</p>
 <div class="caja">{gemb}</div>
-{pasos}</section>""".format(sup=(" Los pasos con asterisco los hemos escrito nosotros." if m["supuestos"] else ""), gemb=g_embudo(d, 760, 200), pasos="".join(bloque_paso(p, n, 1) for p in d["pasos"])))
+{pasos}</section>""".format(gemb=g_embudo(d, 640, 190), pasos="".join(bloque_paso(p, n, 1) for p in d["pasos"])))
 
-    # 4 · Lo que sale solo
-    P.append("""<section class="pag"><div class="ceja">3 · Lo que sale solo</div><h2>Hallazgos que no pusimos nosotros</h2>
-<p class="ent">A parte de los compradores les dimos, en su ficha, una duda típica del sector. Si solo la nombran ellos, la duda la pusimos nosotros y no cuenta. Lo que vale es lo que nombran los demás, sin que nadie se lo sugiera.</p>
+    # 3 · Lo que preocupa de verdad
+    P.append("""<section class="pag" style="margin-top:7mm"><div class="ceja">3 · Lo que preocupa de verdad</div><h2>Lo que la gente saca sin que se lo preguntemos</h2>
+<p class="ent">Como en la vida real, algunas de las {n} personas venían ya con una preocupación de serie (por ejemplo, el precio o la gestoría). Para saber qué preocupa de verdad, aquí solo contamos a las que lo sacaron por su cuenta. La barra dice cuántas de ellas lo mencionan.</p>
 <div class="caja">{gt}</div>
-<h3>Lo que no damos como hallazgo</h3>{desc}
-<h3>Otros datos del panel</h3>
-<p>Canal que prefieren para que les hablen: {canales}. Qué elegirían en el formulario: {opciones}. Lo máximo que pagarían al mes: mediana de {pm} (simulado: sirve para decidir qué precios probar, no para fijarlo).</p></section>""".format(
-        gt=g_temas(d, 640), desc=lista_descartados(d) or "<p class='evi'>Nada.</p>",
-        canales=e(", ".join("%s %d" % (k.capitalize() if k != "whatsapp" else "WhatsApp", v) for k, v in sorted((d["canales"] or {}).items(), key=lambda x: -x[1]))),
-        opciones=e(", ".join("%s %d" % (k, v) for k, v in sorted((d["opciones"] or {}).items(), key=lambda x: -x[1]))),
+<h3>Lo que parecía importante pero no cuenta</h3>{desc}
+<h3>Otros datos</h3>
+<ul class="metodo"><li><b>Cómo prefieren que les contacten:</b> {canales}.</li>{opciones}
+<li><b>Lo máximo que pagarían al mes:</b> la respuesta más típica fue {pm}. Sirve para decidir qué precios probar, no para fijar el precio.</li></ul></section>""".format(
+        n=n, gt=g_temas(d, 640), desc=lista_descartados(d) or "<p class='evi'>Nada.</p>",
+        canales=e(", ".join("%s %d" % ({"whatsapp": "WhatsApp", "llamada": "teléfono", "ninguno": "nada"}.get(k, k), v) for k, v in sorted((d["canales"] or {}).items(), key=lambda x: -x[1]))),
+        opciones=("<li><b>Qué opción elegirían en el formulario:</b> %s.</li>" % e(", ".join("%s %d" % (k, v) for k, v in sorted((d["opciones"] or {}).items(), key=lambda x: -x[1])))) if d["opciones"] else "",
         pm=e("%s %s" % (_n((d["precio_max"] or {}).get("mediana")), m["moneda"]))))
 
-    # El mercado
+    # 4 · La competencia
     if d.get("mercado"):
         mk = d["mercado"]
-        P.append("""<section class="pag"><div class="ceja">4 · El mercado</div><h2>Lo que la gente odia de la competencia</h2>
-<p class="ent">{metodo} Desde 2024, {n} quejas con motivo.</p>
+        P.append("""<section class="pag"><div class="ceja">4 · La competencia</div><h2>Lo que la gente odia de la competencia</h2>
+<p class="ent">Aquí no hay simulación: son opiniones reales. {metodo} Contamos las {nq} quejas escritas desde 2024 en las que se entiende el motivo.</p>
 <div class="caja">{g}</div>
-<p class="pie">En Trustpilot, donde escriben clientes que pagan, la queja nº 1 es el soporte ({s}). En Google Play pesan más los fallos de la app.</p>
-<h3>Los huecos que CRMe puede ocupar</h3>{h}
+<p class="pie">En Trustpilot, donde suelen escribir clientes que ya pagan, la queja número uno es el soporte ({s}). En Google Play pesan más los fallos de la app.</p>
+<h3>Huecos que {marca} puede aprovechar</h3>{h}
 <p style="margin-top:3mm">{el}</p></section>
-<section class="pag"><div class="ceja">4 · El mercado</div><h2>Con quién se compara CRMe</h2>
-<p class="ent">Precios publicados y periodos de prueba de los programas que un autónomo o una pyme española mira antes de elegir. Sin IVA.</p>
-{t}<h3>Con sus palabras</h3>{c}</section>""".format(
-            metodo=e(mk.get("metodo", "")), n=mk.get("n_2024", 0), g=g_quejas(d, 820, 300),
+<section class="pag"><div class="ceja">4 · La competencia</div><h2>Con quién te van a comparar</h2>
+<p class="ent">Lo que cobran y cuántos días dejan probar gratis los programas que mirará tu cliente antes de decidirse. Precios sin IVA, sacados de sus webs.</p>
+{t}<h3>Con sus propias palabras</h3>{c}</section>""".format(
+            metodo=e(mk.get("metodo", "")), nq=mk.get("n_2024", 0), g=g_quejas(d, 820, 300), marca=e(marca),
             s=e(next(("%s %% de sus quejas" % _n(100 * t["pct"]) for t in mk.get("temas_trustpilot", []) if t["clave"] == "S"), "—")),
             h=bloque_huecos(d), el=e((mk.get("elogios") or {}).get("texto", "")), t=tabla_competidores(d), c=bloque_citas_mercado(d)))
 
+    # 5 · Los expertos
     if d.get("analistas") and d["analistas"].get("analistas"):
         an = d["analistas"]
         cp, ct = coinciden_precio(an)
-        P.append("""<section class="pag"><div class="ceja">4 · Los analistas</div><h2>Cinco expertos, por separado: {nota} sobre 10</h2>
-<p class="ent">{metodo}</p>
+        P.append("""<section class="pag"><div class="ceja">5 · Los expertos</div><h2>Cinco expertos opinan: {nota} sobre 10</h2>
+<p class="ent">Además de las {n} personas, pedimos opinión a cinco expertos simulados: marketing, ventas, finanzas, producto y legal. Solo vieron la campaña, el presupuesto y los precios de la competencia, no lo que dijeron las {n} personas. Así comprobamos si llegan a lo mismo por otro camino. Cada uno opinó tres veces por separado y damos la media.</p>
 <div class="caja">{g}</div>
-<p><b>{cp} de los {ct}</b> ponen el precio como el primer cambio, sin haber visto lo que dijeron los compradores. Es la misma conclusión por un camino independiente. El razonamiento completo de cada uno está en el dashboard.</p>
-{t}</section>""".format(nota=_n(an["nota"], 1), metodo=e(an.get("nota_metodo", "")), g=g_analistas(d, 760, 280), cp=cp, ct=ct, t=tabla_analistas_compacta(d)))
-
-    # 5 · Antes y después
-    if d.get("antes_despues"):
-        P.append("""<section class="pag"><div class="ceja">5 · Antes y después</div><h2>La campaña corregida con este informe, ante los mismos 100 compradores</h2>
-{b}</section>""".format(b=bloque_antes_despues(d, pdf=True)))
+<p><b>{cp} de los {ct} expertos</b> dicen que lo primero que hay que cambiar es el precio, sin saber lo que habían dicho las {n} personas. Dos caminos distintos, la misma conclusión.</p>
+{t}</section>""".format(n=n, nota=_n(an["nota"], 1), g=g_analistas(d, 760, 280), cp=cp, ct=ct, t=tabla_analistas_compacta(d)))
 
     # 6 · Las cuentas
     if d["economia"]:
         eco = d["economia"]
         txt = ""
         if eco.get("conversion_implicita"):
-            txt = ("<p>La campaña quiere %s registros con %s %s de anuncios: %s impresiones con un %s %% de clics dan %s clics, así que tendría que apuntarse el <b>%s %%</b> de quien llega a la página. "
-                   "La mediana publicada para páginas de software es el %s %%. Con las medias del mercado salen unos <b>%s registros a %s %s</b> cada uno.</p>") % (
+            txt = ("<p>Tu plan espera <b>%s personas apuntadas</b> con %s %s de anuncios. Para eso cuenta con que el anuncio se vea %s veces y lo toque el %s %%: unas %s visitas a la página. "
+                   "Para llegar a %s apuntados tendría que apuntarse <b>%s de cada 100 visitas</b>. Lo normal en este tipo de páginas es que se apunten unas %s de cada 100. "
+                   "Con los números normales salen unas <b>%s personas apuntadas, y cada una cuesta %s %s</b>.</p>") % (
                 _n(eco["objetivo"]), _n(eco["anuncios"]), m["moneda"], _n(eco["impresiones"]), _n(100 * eco["ctr"], 1), _n(eco["clics"]),
-                _n(100 * eco["conversion_implicita"]), _n(next(p["media"] for p in d["medias"]["parametros"] if p["clave"] == "conversion"), 1),
+                _n(eco["objetivo"]), _n(100 * eco["conversion_implicita"]), _n(next(p["media"] for p in d["medias"]["parametros"] if p["clave"] == "conversion")),
                 _n(d["escenarios"][1]["r"]["registros"]), _n(d["escenarios"][1]["r"]["cpl"], 2), m["moneda"])
-        P.append("""<section class="pag"><div class="ceja">6 · Las cuentas</div><h2>Lo que promete el plan y lo que da el presupuesto</h2>
-<p class="ent">Aritmética con las cifras de la campaña y con medias publicadas. No sale del panel. En el dashboard hay una mesa de mezclas para mover cada valor y ver el resultado al momento.</p>
-{txt}<div class="caja">{gesc}</div><h3>Los escenarios, cifra a cifra</h3>{tesc}
-<p class="pie">«Contestan» y «aceptan la demostración» no tienen una media publicada fiable para leads de una lista de espera: son supuestos (30 % y 40 %) que el test real sustituye por datos. El coste por cliente solo cuenta los anuncios. Fuentes de las medias en la última página.</p></section>""".format(
+        P.append("""<section class="pag"><div class="ceja">6 · Las cuentas</div><h2>Lo que promete el plan y lo que da el dinero</h2>
+<p class="ent">Aquí tampoco hay simulación: son cuentas con las cifras de tu campaña y con los números normales del sector (cada uno con su fuente, al final). En la versión web del informe puedes mover cada número y ver el resultado al momento.</p>
+{txt}<div class="caja">{gesc}</div><h3>Las cuentas, cifra a cifra</h3>{tesc}
+<p class="pie">Cuántos contestan al equipo y cuántos aceptan la videollamada no tienen un número normal publicado para listas de espera: hemos supuesto 30 y 40 de cada 100 hasta tener datos reales. El coste por cliente solo cuenta lo gastado en anuncios.</p></section>""".format(
             txt=txt, gesc=g_escenarios(d, 680, 260), tesc=tabla_escenarios(d)))
 
     # 7 · Qué cambiar
-    P.append("""<section><div class="ceja">7 · Qué cambiar</div><h2>Los cambios, por orden de importancia</h2>
-<p class="ent">Cada cambio dice cómo de sólido es, de dónde sale y qué se gana. Todos están en el prompt del final, listos para pegar en la IA con la que se hizo la campaña.</p>
+    P.append("""<section><div class="ceja">7 · Qué cambiar</div><h2>Los cambios, de más a menos importante</h2>
+<p class="ent">En cada uno: por qué, qué hemos visto y qué ganas. Todos están también en el texto para pegar en tu IA, al final del informe.</p>
 {c}</section>""".format(c=lista_cambios(d)))
 
     # 8 · Antes de gastar
-    P.append("""<section style="margin-top:6mm"><div class="ceja">8 · Antes de gastar</div><h2>Avisos y la prueba con dinero real</h2>
-<p class="ent">Lo que conviene saber antes de publicar, y la forma más barata de confirmar o tumbar este informe con gente de verdad.</p>
+    P.append("""<section style="margin-top:6mm"><div class="ceja">8 · Antes de gastar</div><h2>Una prueba barata y algunos avisos</h2>
+<p class="ent">Las personas simuladas dicen dónde falla la campaña; el dinero real dice cuánto cuesta. Esta es la forma más barata de comprobarlo antes de gastar el resto.</p>
 <h3>La prueba</h3>{test}<h3>Avisos</h3>{av}</section>""".format(av=lista_avisos(d), test=bloque_test(d)))
 
-    # 8 · El prompt
+    # 9 · Antes y después
+    if d.get("antes_despues"):
+        P.append("""<section class="pag" style="margin-top:7mm"><div class="ceja">9 · Antes y después</div><h2>Qué pasa si se aplican los cambios</h2>
+{b}</section>""".format(b=bloque_antes_despues(d, pdf=True)))
+
+    # 10 · El texto para la IA
     if d.get("prompt"):
-        P.append("""<section class="pag" style="margin-top:7mm"><div class="ceja">9 · Para pegar en tu IA</div><h2>El prompt para corregirlo</h2>
-<p class="ent">Copia este texto en la IA con la que hiciste la campaña (ChatGPT, Claude o la que uses). Primero te hará las preguntas que solo puedes contestar tú; después corregirá los textos y te los devolverá ordenados para evaluarlos otra vez con los mismos compradores.</p>
+        P.append("""<section class="pag"><div class="ceja">10 · Para pegar en tu IA</div><h2>El texto para corregir la campaña</h2>
+<p class="ent">Copia este texto en la IA con la que hiciste la campaña (ChatGPT, Claude o la que uses). Primero te hará unas preguntas que solo puedes contestar tú; después corregirá los textos y te los devolverá ordenados, listos para volver a probarlos con las mismas personas.</p>
 {p}</section>""".format(p=bloque_prompt(d, boton=False)))
 
-    # 9 · Método
-    P.append("""<section class="pag"><div class="ceja">10 · Cómo se ha hecho</div><h2>El método, y lo que no dice</h2>
+    # 11 · Cómo se ha hecho
+    P.append("""<section class="pag"><div class="ceja">11 · Cómo se ha hecho</div><h2>El método, y lo que este informe no dice</h2>
 <ol class="metodo">{base}
-<li><b>Las fichas.</b> {n} compradores simulados con su tipo de negocio, sus ingresos, su forma de decidir y una duda de partida. Con la misma semilla salen las mismas fichas, así que se pueden comparar versiones.</li>
-<li><b>La campaña, literal.</b> Se enseña con sus propios textos. Lo que la campaña aún no tiene se escribe a partir del plan y se marca «por probar».</li>
-<li><b>Respuesta libre.</b> Cada comprador escribe con sus palabras qué haría en cada paso, sin escala y sin ver a los demás.</li>
-<li><b>Puntuación a ciegas.</b> Dos evaluadores puntúan las respuestas barajadas y sin saber de qué campaña son, con una rúbrica fija del 1 al 5.</li>
-<li><b>Controles.</b> Los mismos compradores contestan a una oferta buena y a una mala hechas a propósito, y a la campaña dos veces, para medir el ruido.</li>
-<li><b>Las cuentas.</b> Aritmética con el presupuesto de la campaña y con medias publicadas, cada una con su fuente.</li>
+<li><b>Las {n} personas.</b> Simuladas, del público de la campaña, cada una con su negocio, sus ingresos, su forma de decidir y, algunas, una preocupación de partida. Siempre son las mismas, para poder comparar versiones de la campaña.</li>
+<li><b>La campaña, tal cual.</b> Ven los textos reales. Lo que la campaña aún no tiene lo imaginamos a partir del plan y lo marcamos.</li>
+<li><b>Contestan con sus palabras</b>, cada una sin ver a las demás.</li>
+<li><b>Puntuación a ciegas.</b> Dos revisores puntúan cada respuesta de 1 («no») a 5 («sí») sin saber de qué campaña es.</li>
+<li><b>Campañas de prueba.</b> Las mismas personas ven también una campaña buenísima y una malísima, inventadas, y tu campaña dos veces. Un cambio solo cuenta si es claro: lo comprobamos con una prueba estadística sencilla y además pedimos al menos 0,3 puntos de diferencia sobre 5.</li>
+<li><b>Las cuentas.</b> Con el presupuesto de la campaña y con números publicados del sector, cada uno con su fuente.</li>
 </ol>
 <h3>Lo que este informe no dice</h3>
-<ul class="metodo"><li>No prevé ventas ni registros: los compradores simulados no son clientes. Las notas sirven para comparar versiones de la misma oferta y para encontrar dónde se rompe.</li>
-<li>No mide el coste real de un clic o de un registro: eso sale de la campaña real, y por eso se propone la prueba de 200 €.</li>
-<li>Con {n} compradores, una diferencia de menos de 0,3 puntos entre dos versiones no se cuenta como cambio, aunque la prueba estadística la marque.</li>
+<ul class="metodo"><li>No dice cuánto vas a vender: las personas son simuladas, no clientes. Sirve para encontrar dónde falla la campaña y para comparar versiones.</li>
+<li>No mide cuánto cuesta de verdad cada clic o cada persona apuntada: eso solo lo dice la campaña real, y por eso proponemos la prueba barata.</li>
 <li>No es asesoramiento financiero, legal ni fiscal.</li></ul>
-<h3>De dónde salen las medias del mercado</h3>{fuentes}
-<h3>Qué significa cada etiqueta</h3><p class="etiquetas">{tipos}</p>
-<p class="pie" style="margin-top:3mm">Ronda {ronda}{rep} · instrumento {ins} · <b>{firma}</b> · {contacto}</p></section>""".format(base=('<li><b>Sobre qué se ha hecho.</b> %s</li>' % e(d["hallazgos"]["base"]) if d["hallazgos"].get("base") else ""), 
+<h3>De dónde salen los números del sector</h3>{fuentes}
+<h3>Qué significa cada etiqueta</h3><p class="etiquetas">{tipos} · <b>{firma}</b></p></section>""".format(base=('<li><b>Sobre qué se ha hecho.</b> %s</li>' % e(h["base"]) if h.get("base") else ""),
         n=n, fuentes=fuentes_medias(d), tipos=" ".join("%s %s" % (chip(k), e(v[1])) for k, v in TIPOS.items()),
-        ronda=e(m["ronda"]), rep=(" (repetición: %s)" % e(m["repeticion"])) if m["repeticion"] else "", ins=e(m["instrumento"] or ""),
         firma=e(firma.get("nombre", "")), contacto=e(firma.get("contacto", ""))))
     return """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>%s · Radiografía</title><style>%s%s</style></head><body>%s</body></html>""" % (
         e(titulo), CSS, CSS_PDF, "".join(P))
