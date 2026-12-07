@@ -50,6 +50,18 @@ class Calibrar(unittest.TestCase):
         self.assertEqual(r["casos"], 0)
         self.assertIsNone(r["factor"])
 
+    def test_embudo_real_calcula_los_parametros(self):
+        r = calibrar.embudo_real(self.d, 200, 31000, 410, 17)
+        self.assertEqual(r["parametros"], {"cpm": 6.45, "ctr": 1.32, "conversion": 4.15})
+        self.assertEqual(r["cpl"], 11.76)
+        self.assertTrue(os.path.exists(os.path.join(self.d, "real.json")))
+
+    def test_embudo_real_no_acepta_imposibles(self):
+        with self.assertRaises(calibrar.ErrorCalibracion):
+            calibrar.embudo_real(self.d, 200, 31000, 410, 500)   # más registros que clics
+        with self.assertRaises(calibrar.ErrorCalibracion):
+            calibrar.embudo_real(self.d, 0, 31000, 410, 17)
+
 
 class Objeciones(unittest.TestCase):
     def test_resena_sin_url_se_descarta(self):

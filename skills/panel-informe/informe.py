@@ -173,6 +173,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
     mercado = _json(os.path.join(d, "mercado.json"))
     analistas = _json(os.path.join(d, "analistas.json"))
     antes_despues = _json(os.path.join(d, "antes_despues.json"))
+    real = _json(os.path.join(d, "real.json"))
     campana = res.get("campana") or {}
     moneda = campana.get("moneda", "€")
     n = res["respondieron"]
@@ -242,6 +243,11 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
                 ("mercado", "Con las medias del mercado", "Todo con las medias publicadas (o el supuesto marcado donde no las hay).", base),
                 ("mejorado", "Si se corrige el anuncio y la página", "Objetivo, no medido: 2 % de clics y 8 % de registro, el techo habitual de una buena lista de espera.", mejor)):
             escenarios.append({"clave": clave, "nombre": nombre, "desc": desc, "p": p, "r": modelo(p, anuncios)})
+        if real and real.get("parametros"):
+            pr = dict(base, **real["parametros"])
+            escenarios.append({"clave": "real", "nombre": "Con los datos reales del test",
+                               "desc": "Coste por mil, clics y registro medidos en el test de %s %s; lo que el test no midió, medias." % (_n(real["gasto"]), moneda),
+                               "p": pr, "r": modelo(pr, anuncios)})
 
     # Precio y temas.
     sin_precio = campana.get("precio") is None
@@ -304,7 +310,7 @@ def reunir(d, ronda=None, repeticion=None, positivo=None, negativo=None, medias=
         "pasos": pasos, "fiabilidad": fiab, "economia": eco, "escenarios": escenarios, "medias": med,
         "temas": temas, "temperatura": res.get("temperatura"), "canales": res.get("canales"), "opciones": res.get("opciones"),
         "precio_max": res.get("precio_max"), "compradores": res.get("compradores", []), "campana": campana,
-        "mercado": mercado, "analistas": analistas, "antes_despues": antes_despues,
+        "mercado": mercado, "analistas": analistas, "antes_despues": antes_despues, "real": real,
     }
     datos["prompt"] = prompt_correccion(datos)
     return datos
@@ -450,7 +456,7 @@ def g_escenarios(d, ancho=600, etiqueta=230):
         y = y0 + i * alto
         out.append('<text class="t-eje" x="%d" y="%d" text-anchor="end">%s</text>' % (etiqueta - 10, y + 17, e(s["nombre"])))
         out.append('<line class="eje" x1="%d" y1="%d" x2="%d" y2="%d"/>' % (etiqueta, y, etiqueta, y + 26))
-        cl = {"plan": "hueca", "mercado": "s1", "mejorado": "s2"}[s["clave"]]
+        cl = {"plan": "hueca", "mercado": "s1", "mejorado": "s2", "real": "real-b"}[s["clave"]]
         out.append(_barra(etiqueta, y + 4, zona * s["r"]["registros"] / mx, 18, cl, "%s: %s registros a %s %s cada uno" % (
             s["nombre"], _n(s["r"]["registros"]), _n(s["r"]["cpl"], 2), d["meta"]["moneda"])))
         out.append('<text class="t-val" x="%.1f" y="%d">%s</text>' % (etiqueta + zona * s["r"]["registros"] / mx + 8, y + 18, _n(s["r"]["registros"])))
@@ -738,7 +744,7 @@ def fuentes_medias(d):
     out = []
     for p in d["medias"]["parametros"]:
         fs = " · ".join('<a href="%s" target="_blank" rel="noopener">%s</a>' % (e(f["u"]), e(f["t"])) for f in p["fuentes"]) or "sin fuente: supuesto"
-        out.append("<li><b>%s</b> %s. %s. %s</li>" % (e(p["nombre"]), chip(p["tipo"]), e(p["rango_publicado"]), fs))
+        out.append("<li><b>%s</b> %s. %s. %s</li>" % (e(p["nombre"]), chip(p["tipo"]), e(p["rango_publicado"].rstrip(". ")), fs))
     return '<ul class="metodo fuentes">' + "".join(out) + "</ul>"
 
 
@@ -843,7 +849,7 @@ p{margin:.5em 0}a{color:var(--acento)}
 .eje{stroke:var(--linea);stroke-width:1}.rango{stroke:var(--tinta2);stroke-width:2;opacity:.35}.objetivo{stroke:var(--tinta);stroke-width:2;stroke-dasharray:5 4}
 .c1{fill:var(--c1)}.c3{fill:var(--c3)}.c4{fill:var(--c4)}.c5{fill:var(--c5)}.c1t,.c5t{fill:#fff}.c3t,.c4t{fill:#15171c}
 :root[data-theme="dark"] .c3t,:root[data-theme="dark"] .c4t{fill:#fff}:root[data-theme="dark"] .c5t{fill:#10151c}
-.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s0{fill:var(--s0)}.pista{fill:var(--pista)}.hueca{fill:transparent;stroke:var(--tinta2);stroke-width:1.5;stroke-dasharray:4 3}
+.real-b{fill:var(--tinta)}.s1{fill:var(--s1)}.s2{fill:var(--s2)}.s0{fill:var(--s0)}.pista{fill:var(--pista)}.hueca{fill:transparent;stroke:var(--tinta2);stroke-width:1.5;stroke-dasharray:4 3}
 .d-neg{fill:var(--neg);stroke:var(--sup);stroke-width:2}.d-pos{fill:var(--pos);stroke:var(--sup);stroke-width:2}.d-cam{fill:var(--cam);stroke:var(--sup);stroke-width:2}
 .d-rep{fill:none;stroke:var(--rep);stroke-width:2;stroke-dasharray:3 2}
 .ad-l{stroke:var(--cam);stroke-width:3}.ad-azar{stroke-dasharray:4 4;opacity:.55}
@@ -1136,7 +1142,7 @@ def render_dashboard(d):
 <div class="rej"><section class="tarjeta c7"><h3>Temas que nombran los que no los traían</h3>{gtemas}</section><section class="tarjeta c5"><h3>Lo que no damos como hallazgo</h3>{descartes}</section></div>
 {mercado}
 {analistas}
-<h2 class="sec">Las cuentas</h2><p class="sec">Tres escenarios con la misma fórmula que la mesa de mezclas.</p>
+<h2 class="sec">Las cuentas</h2><p class="sec">Los escenarios, con la misma fórmula que la mesa de mezclas.</p>
 <div class="rej"><section class="tarjeta c6">{gesc}</section><section class="tarjeta c6">{tesc}</section></div>
 <h2 class="sec">Qué cambiar, por orden</h2><p class="sec">Cada cambio dice cómo de sólido es y de dónde sale.</p>{cambios}
 {tabla}
@@ -1282,7 +1288,7 @@ def render_informe(d):
                 _n(d["escenarios"][1]["r"]["registros"]), _n(d["escenarios"][1]["r"]["cpl"], 2), m["moneda"])
         P.append("""<section class="pag"><div class="ceja">6 · Las cuentas</div><h2>Lo que promete el plan y lo que da el presupuesto</h2>
 <p class="ent">Aritmética con las cifras de la campaña y con medias publicadas. No sale del panel. En el dashboard hay una mesa de mezclas para mover cada valor y ver el resultado al momento.</p>
-{txt}<div class="caja">{gesc}</div><h3>Los tres escenarios, cifra a cifra</h3>{tesc}
+{txt}<div class="caja">{gesc}</div><h3>Los escenarios, cifra a cifra</h3>{tesc}
 <p class="pie">«Contestan» y «aceptan la demostración» no tienen una media publicada fiable para leads de una lista de espera: son supuestos (30 % y 40 %) que el test real sustituye por datos. El coste por cliente solo cuenta los anuncios. Fuentes de las medias en la última página.</p></section>""".format(
             txt=txt, gesc=g_escenarios(d, 680, 260), tesc=tabla_escenarios(d)))
 

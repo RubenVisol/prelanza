@@ -62,3 +62,22 @@ dónde se equivoca el panel con este usuario y qué caso falta por registrar.
 ## Salida
 
 `panel/calibracion.json` (lo lee el panel) y `panel/calibracion.md`.
+
+## Calibrar el embudo con el test real
+
+Cuando el cliente haya hecho la prueba pequeña con anuncios (la que propone el informe),
+mete sus números tal cual salen del administrador de anuncios:
+
+```bash
+python3 "${CLAUDE_SKILL_DIR}/calibrar.py" --dir panel embudo --gasto 200 --impresiones 31000 --clics 410 --registros 17
+# opcionales, si los tiene: --contestan 6 --demos 2 --clientes 1
+```
+
+Escribe `panel/real.json`. Al volver a generar `/panel-informe`, las cuentas ganan un cuarto
+escenario, «Con los datos reales del test», al lado de lo que suponía el plan y de las medias
+del mercado, y la mesa de mezclas tiene un botón con esos valores. Lo que el test no midió
+sigue con las medias, marcado como tal.
+
+Como servicio, esto es la segunda entrega: el primer informe dice qué probar; este dice qué
+pasó y cuánto se puede gastar con los números de verdad. Ningún número se inventa: si el
+cliente no da un dato, el escenario usa la media publicada y lo dice.

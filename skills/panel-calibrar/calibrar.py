@@ -9,6 +9,11 @@ regístralo aquí.
     python3 calibrar.py anadir --nombre "Salones, recepcionista IA" --simulada 0.30 --personas 120 --ventas 0
     python3 calibrar.py ver
     python3 calibrar.py quitar "Salones, recepcionista IA"
+    python3 calibrar.py embudo --dir panel --gasto 200 --impresiones 31000 --clics 410 --registros 17
+
+`embudo` guarda los números reales de un test con anuncios (panel/real.json). El informe los
+usa como cuarto escenario («con los datos reales») y como preset de la mesa de mezclas, y
+los pone al lado de lo que suponía el plan y de las medias del mercado.
 
 --simulada es la compra ESTRICTA que dio el panel (solo «pagaría hoy»), de 0 a 1.
 --personas son las personas reales que vieron esa misma oferta; --ventas, las que pagaron.
@@ -125,6 +130,26 @@ def informe(datos):
     return "\n".join(L) + "\n"
 
 
+def embudo_real(d, gasto, impresiones, clics, registros, contestan=None, demos=None, clientes=None, nota=""):
+    """Números reales de un test con anuncios -> panel/real.json, con los parámetros que usa el informe."""
+    if gasto <= 0 or impresiones <= 0:
+        raise ErrorCalibracion("hacen falta el gasto y las impresiones, mayores que cero")
+    for nombre, a, b in (("clics", clics, impresiones), ("registros", registros, clics), ("contestan", contestan, registros),
+                         ("demos", demos, contestan), ("clientes", clientes, demos)):
+        if a is not None and (a < 0 or (b is not None and a > b)):
+            raise ErrorCalibracion("%s no puede ser negativo ni mayor que el paso anterior" % nombre)
+    pct = lambda a, b: round(100.0 * a / b, 2) if (a is not None and b) else None
+    p = {"cpm": round(gasto / impresiones * 1000, 2), "ctr": pct(clics, impresiones), "conversion": pct(registros, clics),
+         "contestan": pct(contestan, registros), "demo": pct(demos, contestan), "cierre": pct(clientes, demos)}
+    datos = {"gasto": gasto, "impresiones": impresiones, "clics": clics, "registros": registros, "contestan": contestan,
+             "demos": demos, "clientes": clientes, "cpl": round(gasto / registros, 2) if registros else None,
+             "parametros": {k: v for k, v in p.items() if v is not None}, "nota": nota}
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "real.json"), "w", encoding="utf-8") as fh:
+        json.dump(datos, fh, ensure_ascii=False, indent=1)
+    return datos
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Calibra el panel con casos reales.")
     ap.add_argument("--dir", default="panel")
@@ -136,6 +161,15 @@ def main(argv=None):
     a.add_argument("--ventas", type=int, required=True)
     a.add_argument("--nota", default="")
     sub.add_parser("ver")
+    e = sub.add_parser("embudo", help="números reales de un test con anuncios")
+    e.add_argument("--gasto", type=float, required=True)
+    e.add_argument("--impresiones", type=int, required=True)
+    e.add_argument("--clics", type=int, required=True)
+    e.add_argument("--registros", type=int, required=True)
+    e.add_argument("--contestan", type=int)
+    e.add_argument("--demos", type=int)
+    e.add_argument("--clientes", type=int)
+    e.add_argument("--nota", default="")
     q = sub.add_parser("quitar")
     q.add_argument("nombre")
     args = ap.parse_args(argv)
@@ -144,6 +178,13 @@ def main(argv=None):
             datos = anadir(args.dir, args.nombre, args.simulada, args.personas, args.ventas, args.nota)
         elif args.cmd == "quitar":
             datos = quitar(args.dir, args.nombre)
+        elif args.cmd == "embudo":
+            r = embudo_real(args.dir, args.gasto, args.impresiones, args.clics, args.registros,
+                            args.contestan, args.demos, args.clientes, args.nota)
+            print("Guardado %s/real.json. Coste por registro real: %s. Parámetros: %s" % (
+                args.dir, r["cpl"], ", ".join("%s %s" % kv for kv in r["parametros"].items())))
+            print("Vuelve a generar el informe: el escenario «con los datos reales» sale solo.")
+            return 0
         else:
             datos = cargar(args.dir)
         print(informe(datos))
