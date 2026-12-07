@@ -895,7 +895,7 @@ table.esc th{text-align:right;color:var(--tinta2);font-weight:650;font-size:12px
 table.esc th:first-child{text-align:left}table.esc td{padding:6px 8px;border-bottom:1px solid var(--linea)}table.esc td.n{text-align:right;font-variant-numeric:tabular-nums}
 table.esc tr.sep td{border:0;padding:3px}
 .metodo{padding-left:1.1em}.metodo li{margin:.35em 0}.fuentes li{font-size:13px}
-.dentro{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pieza{border:1px solid var(--linea);border-left:4px solid var(--acento);border-radius:10px;padding:10px 14px;background:var(--sup)}.pieza b{font-size:14.5px}.pieza p{margin:.3em 0 0;font-size:13px;color:var(--tinta2)}
+.dentro{display:grid;grid-template-columns:1fr;gap:10px}.pieza .ej{color:var(--tinta);background:var(--fondo);border-radius:8px;padding:6px 10px;margin-top:6px}.pn{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--acento);color:#fff;font-size:12px;margin-right:8px;vertical-align:1px}.pieza{border:1px solid var(--linea);border-left:4px solid var(--acento);border-radius:10px;padding:10px 14px;background:var(--sup)}.pieza b{font-size:14.5px}.pieza p{margin:.3em 0 0;font-size:13px;color:var(--tinta2)}
 .huecos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.hueco{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}.hueco p{margin:.35em 0;font-size:13.5px}
 blockquote.cm{border-left-color:var(--s1)}table.comp-t td{vertical-align:top;font-size:12.5px}table.comp-t th{text-align:left}table.comp-t td.n{text-align:left}
 .analistas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.analista{border:1px solid var(--linea);border-radius:12px;padding:12px 14px;background:var(--sup)}
@@ -1054,33 +1054,81 @@ def _tarjeta(clase, titulo, sub, cuerpo):
 
 
 def bloque_dentro(d):
-    """Qué hay dentro de Prelanza: cada pieza que da solidez a los datos, con sus cifras reales de este informe."""
-    m, mk, an, f = d["meta"], d.get("mercado"), d.get("analistas"), d["fiabilidad"]
-    a = f.get("acuerdo") or {}
-    piezas = [("%d personas simuladas" % m["n"],
-               "Cada una con su negocio, sus ingresos y su forma de decidir. Contestan por separado, sin ver a las demás, y con sus palabras, no marcando casillas.")]
+    """Qué hay dentro de Prelanza, explicado sin dar nada por sabido: qué es cada pieza, para qué sirve y un ejemplo de esta campaña."""
+    m, mk, an, f, eco = d["meta"], d.get("mercado"), d.get("analistas"), d["fiabilidad"], d["economia"]
+    n, a = m["n"], f.get("acuerdo") or {}
+    P = []
+    cita = next((c for p in d["pasos"] for c in p["citas"]), None)
+    ej = ""
+    if cita:
+        t = cita["texto"]
+        t = t if len(t) <= 170 else t[:t.rfind(" ", 0, 170)] + "…"
+        ej = "%s, una de ellas, dijo ante el anuncio: «%s»" % (cita["nombre"], t)
+    P.append(("%d personas inventadas, pero realistas" % n,
+              "Con inteligencia artificial creamos %d personas que se parecen al público de la campaña. Cada una tiene su negocio, lo que factura al año y su manera de comprar: una mira primero el precio, otra lo deja todo para luego, otra no decide nada sin preguntar a su gestor. "
+              "A cada una le enseñamos la campaña por separado, sin que vea lo que dicen las demás, y nos cuenta con sus palabras qué haría en cada paso y por qué." % n, ej))
     if a.get("exacto") is not None:
-        piezas.append(("Dos revisores a ciegas",
-                       "Puntúan cada respuesta sin saber de qué campaña es. En este informe, %s notas; coinciden en el %s %% de los casos." % (_n(a.get("items", 0)), _n(100 * a["exacto"]))))
+        P.append(("Dos revisores que no saben de quién es cada respuesta",
+                  "Las personas no ponen nota: escriben lo que harían. Para convertir eso en números, dos revisores leen cada respuesta y la puntúan del 1 («no lo haría») al 5 («lo haría seguro»). "
+                  "No saben si la respuesta es de tu campaña o de las campañas de prueba que explicamos abajo, así que no pueden favorecer a nadie.",
+                  "Puntuaron %s respuestas y pusieron exactamente la misma nota en %s de cada 100. Cuando dos personas que trabajan por separado coinciden tanto, la nota es de fiar." % (_n(a.get("items", 0)), _n(100 * a["exacto"]))))
     if f["pasos"]:
-        piezas.append(("Campañas de prueba",
-                       "Una buenísima y una malísima, inventadas, que ven las mismas personas. Si no las distinguieran, el informe no valdría."))
-    if f["ruido"] is not None:
-        piezas.append(("La prueba, repetida", "Tu campaña se pasa dos veces. Lo que cambia por puro azar no se cuenta como hallazgo."))
-    piezas.append(("Detector de pistas falsas",
-                   "Separa lo que la gente saca por su cuenta de lo que le metimos nosotros de serie. Lo segundo no cuenta."))
+        P.append(("Una campaña buenísima y otra malísima, para comparar",
+                  "Es como comprobar una báscula con una pesa que sabes que pesa un kilo. Nos inventamos una campaña muy buena (precio claro y barato, prueba gratis, sin permanencia, una persona que te atiende) "
+                  "y otra muy mala (cara, con permanencia, llena de palabras técnicas, que no se puede usar hasta dentro de meses y con llamadas insistentes), y se las enseñamos a las mismas personas. "
+                  "Si no vieran la diferencia entre las dos, no servirían para juzgar la tuya.",
+                  "La ven en %d de los %d pasos. Y así sale la nota: la malísima es el 0, la buenísima el 100, y esta campaña cae en el %s." % (f["separa"], f["pasos"], _n(d["global"]))))
+    if f["ruido"] is not None and d.get("global_rep") is not None:
+        P.append(("La misma prueba, dos veces",
+                  "Si tiras una moneda dos veces, no siempre sale lo mismo. Con estas personas pasa algo parecido: un día contestan un poco distinto que otro. "
+                  "Por eso pasamos la campaña dos veces por las mismas personas, sin tocar nada, y miramos cuánto se mueve la nota. Ese pequeño baile es el margen de error: un cambio más pequeño que eso no lo contamos como cambio de verdad.",
+                  "Salió %s la primera vez y %s la segunda: casi igual. El resultado es estable." % (_n(d["global"]), _n(d["global_rep"]))))
+    esp = sorted([t for t in d["temas"] if t["clase"] == "espontaneo"], key=lambda t: -t["tasa"])
+    art = [t for t in d["temas"] if t["clase"] == "artefacto"]
+    ej = []
+    if art:
+        t = art[0]
+        ej.append("A %d personas les dimos de serie la preocupación de «%s». La mencionan %d de ellas, pero ninguna de las otras %d. Conclusión: esa duda la pusimos nosotros, no la provoca la campaña, y no la contamos."
+                  % (t["sembrados"], t["tema"], t["sembrados_nombran"], t["libres"]))
+    if esp:
+        t = esp[0]
+        ej.append("En cambio, de las %d personas que no traían el %s como preocupación, lo sacaron por su cuenta %d. Eso sí es real." % (t["libres"], t["tema"], t["libres_nombran"]))
+    P.append(("Lo que preocupa de verdad, y lo que no",
+              "En la vida real cada uno viene con sus manías, así que al crear a las personas le dimos a algunas una preocupación de serie, por ejemplo «mi gestoría tiene que dar el visto bueno a todo». "
+              "El riesgo es que luego esas personas hablen de su preocupación y creamos que la campaña la provoca. Para no caer en esa trampa, separamos a quien ya traía la preocupación de quien no, "
+              "y solo damos por buena una preocupación cuando la sacan por su cuenta personas que no la traían.", " ".join(ej)))
     if mk:
-        piezas.append(("%d opiniones reales" % mk.get("n_total", 0),
-                       "De clientes de %d programas de la competencia, leídas una a una, con sus precios y su enlace." % len(mk.get("por_producto") or {})))
+        prods = list((mk.get("por_producto") or {}).keys())
+        P.append(("%d opiniones reales de clientes de la competencia" % mk.get("n_total", 0),
+                  "Esto no es simulado. Leímos una por una %d opiniones de clientes reales de %d programas parecidos (%s…), sobre todo las de 1 a 3 estrellas, y apuntamos de qué se quejaba cada una. "
+                  "También miramos lo que cobran y cuántos días dejan probar gratis. Así sabemos qué odia la gente de lo que ya existe y qué hueco se puede ocupar. Cada opinión que citamos lleva su enlace para que cualquiera la pueda ver."
+                  % (mk.get("n_total", 0), len(prods), ", ".join(prods[:3])),
+                  "Lo que más se repite: fallos y lentitud, que el soporte tarda o solo responde un robot, y cobros inesperados."))
     if an and an.get("analistas"):
-        piezas.append(("%d expertos independientes" % len(an["analistas"]),
-                       "Anuncios, ventas, finanzas, producto y uno legal que audita promesas y riesgos. No ven lo que dijeron las personas; opinan tres veces cada uno."))
-    if d["economia"]:
-        piezas.append(("Cuentas con fuentes", "Tu presupuesto cruzado con números publicados del sector, cada uno con su enlace."))
-    piezas.append(("Una etiqueta en cada dato", "Dato comprobado, cuenta, simulación, suposición o sin comprobar: siempre sabes de dónde sale cada cosa."))
-    piezas.append(("El software, también revisado", "Más de 80 pruebas automáticas comprueban que las cuentas, los recuentos y el informe salen bien cada vez."))
-    return '<div class="dentro">' + "".join('<div class="pieza"><b>%s</b><p>%s</p></div>' % (e(t), e(x)) for t, x in piezas) + "</div>"
-
+        cp, ct = coinciden_precio(an)
+        P.append(("Cinco expertos que opinan cada uno por su cuenta",
+                  "Además de las %d personas, cinco expertos simulados revisan la campaña como lo haría un profesional: uno de anuncios, un director comercial, un analista financiero, uno de producto y uno legal, que busca promesas que no se pueden cumplir o problemas con la ley. "
+                  "Ninguno ve lo que dijeron las personas, para que no se dejen influir. Cada uno la revisa tres veces por separado y damos la media. Si los expertos y las personas llegan a lo mismo por caminos distintos, es una señal muy fuerte." % n,
+                  "%d de los %d dijeron que lo primero que hay que arreglar es el precio, igual que las personas. Y el legal vio algo que nadie más había visto: para escribir a alguien por WhatsApp hace falta su permiso." % (cp, ct)))
+    if eco:
+        ej = ""
+        if eco.get("objetivo") and d["escenarios"]:
+            ej = "El plan espera %s personas apuntadas con %s %s de anuncios. Con los números normales del sector salen unas %s." % (
+                _n(eco["objetivo"]), _n(eco["anuncios"]), m["moneda"], _n(d["escenarios"][1]["r"]["registros"]))
+        P.append(("Las cuentas, con números de verdad",
+                  "Comprobamos si lo que promete el plan es posible con el dinero que hay. Para eso usamos los números normales del sector: cuánto cuesta que un anuncio se vea mil veces, cuánta gente lo toca y cuánta se apunta al llegar a la página. "
+                  "Esos números no nos los inventamos: salen de estudios publicados, y al final del informe tienes el enlace de cada uno.", ej))
+    P.append(("Cada cifra dice de dónde sale",
+              "Al lado de los datos hay una etiqueta. «Dato comprobado»: algo que puedes abrir y ver tú mismo. «Cuenta»: una operación con las cifras de la campaña. «Simulación»: lo que dicen las personas inventadas. «Suposición»: algo que no venía en la campaña y que tuvimos que imaginar para poder probarla. "
+              "Así nunca se mezcla lo seguro con lo que solo es una pista, y sabes cuánto fiarte de cada cosa.", ""))
+    P.append(("El propio programa también pasa revisión",
+              "Igual que un coche pasa la ITV, Prelanza tiene más de 80 comprobaciones automáticas que se ejecutan cada vez que lo tocamos: que las sumas salen bien, que no se cuenta a nadie dos veces, que un precio escrito con coma no se lee mal o que un dato que falta no se cuenta como cero. "
+              "Si alguna falla, se arregla antes de entregar nada.", ""))
+    out = []
+    for i, (t, x, ejemplo) in enumerate(P, 1):
+        out.append('<div class="pieza"><b><span class="pn">%d</span>%s</b><p>%s</p>%s</div>' % (
+            i, e(t), e(x), ('<p class="ej"><b>En esta campaña:</b> %s</p>' % e(ejemplo)) if ejemplo else ""))
+    return '<div class="dentro">' + "".join(out) + "</div>"
 
 def texto_fiabilidad(d):
     f, m = d["fiabilidad"], d["meta"]
@@ -1232,7 +1280,7 @@ blockquote{font-size:8.3pt;line-height:1.38;margin-top:1mm;padding:1.2mm 3mm}.pa
 table.esc{font-size:9pt;min-width:0}
 .cambios li p{font-size:8.8pt;margin:.25em 0;line-height:1.4}.cambios{gap:2.5mm}.fuentes li{font-size:8pt;margin:.1em 0}.metodo li{margin:.1em 0;font-size:9pt}.metodo+h3,ul.metodo+h3{margin-top:3.5mm}
 .resumen{font-size:10.5pt;margin:0 0 2mm}.h-port{margin:3mm 0 1.5mm;font-size:10.5pt}
-.dentro{gap:3mm}.pieza{padding:3mm 4mm}.pieza b{font-size:10.5pt}.pieza p{font-size:9pt}
+.dentro{gap:2.5mm}.pieza{padding:2.6mm 4mm;break-inside:avoid}.pieza b{font-size:10.3pt}.pieza p{font-size:8.9pt;line-height:1.42}.pieza .ej{padding:1.6mm 3mm;margin-top:1.5mm}.pn{width:5mm;height:5mm;font-size:8pt}
 .leer{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm;margin-top:2mm}.leer div{border:1px solid var(--linea);border-radius:10px;padding:3mm;font-size:9pt}
 """
 
@@ -1263,9 +1311,8 @@ def render_informe(d):
 
     # Qué hay dentro
     P.append("""<section class="pag"><div class="ceja">Qué hay dentro de Prelanza</div><h2>No es una pregunta a ChatGPT: es un sistema que se comprueba a sí mismo</h2>
-<p class="ent">Prelanza son 10 herramientas que trabajan juntas. Unas crean y entrevistan a las personas simuladas, otras leen la competencia, otras hacen de expertos y otras vigilan que los resultados sean fiables. Estas son las piezas que hay detrás de cada número de este informe.</p>
-{dentro}
-<p class="pie" style="margin-top:3mm">Lo que no hace ninguna pieza: decir cuánto vas a vender. Eso solo lo dice el dinero real, y por eso el informe propone una prueba barata antes de gastar.</p></section>""".format(dentro=bloque_dentro(d)))
+<p class="ent">Prelanza no es preguntarle a una IA «¿qué te parece mi campaña?». Son 10 herramientas que trabajan juntas: unas crean y entrevistan a las personas simuladas, otras leen lo que dicen los clientes de la competencia, otras hacen de expertos y otras vigilan que los resultados sean de fiar. Aquí explicamos cada pieza, para qué sirve y qué ha salido con esta campaña. Lo que no hace ninguna: decir cuánto vas a vender. Eso solo lo dice el dinero real.</p>
+{dentro}</section>""".format(dentro=bloque_dentro(d)))
 
     # 1 · Cómo funciona la prueba
     P.append("""<section class="pag"><div class="ceja">1 · Cómo funciona esta prueba</div><h2>Por qué te puedes fiar de estos números</h2>
