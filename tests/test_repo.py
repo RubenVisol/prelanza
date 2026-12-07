@@ -7,7 +7,7 @@ import unittest
 from _cargar import RAIZ
 
 SKILLS = ["panel-evaluar", "panel-objeciones", "panel-compradores", "panel-precio", "panel-cfo",
-          "panel-calibrar", "panel-veredicto", "panel-embudo", "panel-informe"]
+          "panel-calibrar", "panel-veredicto", "panel-embudo", "panel-informe", "panel-analistas"]
 
 
 class Repo(unittest.TestCase):
