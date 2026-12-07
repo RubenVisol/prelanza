@@ -1,10 +1,19 @@
 {
   "name": "panel-de-compradores",
-  "description": "Siete skills de Claude en español para evaluar una oferta antes de gastar dinero: objeciones reales, panel de compradores simulados, precio, números de un servicio recurrente, calibración con casos reales y un veredicto calculado.",
-  "version": "1.0.0",
-  "author": {"name": "Rubén Visol", "url": "https://github.com/RubenVisol"},
+  "description": "Nueve skills de Claude en español para evaluar una oferta o un lanzamiento antes de gastar dinero: objeciones reales, panel de compradores simulados, precio, números, embudo de lista de espera, calibración, veredicto calculado e informe visual (dashboard y PDF).",
+  "version": "3.0.0-alpha.1",
+  "author": {
+    "name": "Rubén Visol",
+    "url": "https://github.com/RubenVisol"
+  },
   "homepage": "https://github.com/RubenVisol/panel-de-compradores",
   "repository": "https://github.com/RubenVisol/panel-de-compradores",
   "license": "MIT",
-  "keywords": ["negocio", "oferta", "validación", "compradores simulados", "español"]
+  "keywords": [
+    "negocio",
+    "oferta",
+    "validación",
+    "compradores simulados",
+    "español"
+  ]
 }

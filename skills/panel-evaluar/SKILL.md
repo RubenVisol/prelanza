@@ -36,10 +36,20 @@ Escribe `panel/oferta.md` con lo que te haya contado:
 Si falta el cliente, el producto o el precio, pregúntalo (como mucho tres preguntas
 en un mensaje). No inventes un presupuesto, un tamaño de mercado ni un competidor.
 
+## Primero: ¿en qué fase está?
+
+- **Vende algo hoy, con precio**: el recorrido de siempre.
+- **No vende nada hoy** (lista de espera, preventa sin precio, «reserva una
+  llamada», captación de leads para un equipo comercial): el panel de compra dará
+  cero porque no hay nada que pagar. Pásalo igualmente, por las objeciones y el
+  rango de precio, y añade **`/panel-embudo`**, que es lo que mide de verdad esa
+  campaña. Sáltate `/panel-cfo` si todavía no hay precio ni costes.
+
 ## El recorrido
 
 ```
 objeciones -> compradores -> precio -> cfo -> veredicto          (y calibrar, cuando haya un dato real)
+                    \-> embudo (si no se vende nada hoy) ------> informe (dashboard y PDF)
 ```
 
 1. **`/panel-objeciones`**: qué dice la gente de verdad sobre lo que ya existe. Sin
@@ -50,6 +60,8 @@ objeciones -> compradores -> precio -> cfo -> veredicto          (y calibrar, cu
 4. **`/panel-cfo`**: los números. Aquí hacen falta datos que solo tiene el usuario
    (costes, horas, cuánto le cuesta conseguir un cliente): pídeselos juntos, una vez.
 5. **`/panel-veredicto`**: el veredicto y el test real.
+6. **`/panel-embudo`**, si la oferta es una lista de espera o capta leads.
+7. **`/panel-informe`**: el dashboard y el PDF para enseñarlo.
 
 Entre paso y paso, dile al usuario en una línea qué ha salido y sigue. Párate solo
 si un paso necesita un dato suyo o si un resultado cambia el plan (por ejemplo: el

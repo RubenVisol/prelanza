@@ -1,6 +1,6 @@
 # Panel de compradores
 
-Siete skills de Claude, en español, para evaluar una oferta antes de gastar dinero
+Nueve skills de Claude, en español, para evaluar una oferta antes de gastar dinero
 en ella. Gratis, licencia MIT, sin registro, sin claves, sin conectar nada.
 
 Le cuentas qué vendes, a quién y a cuánto. Busca de qué se queja la gente de
@@ -45,7 +45,7 @@ Claude Code. Sin subagentes puedes pegar un `SKILL.md` al principio de un chat y
 seguir el método, pero un solo modelo contestando por cien compradores a la vez
 pierde lo que hace útil al panel: que cada uno responda sin ver a los demás.
 
-## Las siete
+## Las nueve
 
 | orden | qué hace |
 | --- | --- |
@@ -56,6 +56,8 @@ pierde lo que hace útil al panel: que cada uno responda sin ver a los demás.
 | `/panel-cfo` | Los números de un servicio mensual: lo que deja un cliente, cuánto se queda, lo que cuesta conseguirlo, cuántos te caben y la caja del primer año. |
 | `/panel-calibrar` | Compara lo que dijo el panel con lo que pasó de verdad y corrige el panel con eso. |
 | `/panel-veredicto` | Lo junta todo con un veredicto calculado y el test con gente real. |
+| `/panel-embudo` | Para listas de espera y captación de leads: los mismos compradores recorren anuncio, página, mensaje del equipo, llamada y pago. Dice en qué paso se rompe, cuántos leads salen fríos, templados o calientes y si el objetivo cabe en el presupuesto. |
+| `/panel-informe` | El dashboard interactivo y el PDF, con semáforo, gráficas y cada afirmación etiquetada como dato, cálculo, simulado, supuesto o sin verificar. |
 
 ## Cómo se usa
 
@@ -70,7 +72,12 @@ demás:
 
 ```
 objeciones -> compradores -> precio -> cfo -> veredicto          (y calibrar, cuando haya un dato real)
+                    \-> embudo (si no se vende nada hoy) ------> informe (dashboard y PDF)
 ```
+
+Si tu oferta todavía no vende nada (una lista de espera, una preventa sin precio),
+el panel de compra dará cero porque no hay nada que pagar. Para eso está
+`/panel-embudo`.
 
 También puedes usar una suelta. `/panel-compradores --rapido` sobre una idea a
 medio pensar es una buena forma de saber si merece seguir pensándola.
@@ -122,7 +129,7 @@ usa el original.
 
 ## Las herramientas
 
-Seis scripts, todos con la librería estándar de Python. Ninguno toca la red.
+Ocho scripts, todos con la librería estándar de Python. Ninguno toca la red. El PDF es lo único que pide algo más: Chrome o Chromium instalado.
 
 ```bash
 python3 skills/panel-objeciones/objeciones.py validar panel/objeciones.json
@@ -132,6 +139,9 @@ python3 skills/panel-precio/precio.py panel/rondas/R01/respuestas --precio 490 -
 python3 skills/panel-cfo/economia.py panel/numeros.json --salida panel/cfo.md
 python3 skills/panel-calibrar/calibrar.py anadir --nombre "Mi oferta de marzo" --simulada 0.30 --personas 120 --ventas 2
 python3 skills/panel-veredicto/veredicto.py --dir panel
+python3 skills/panel-embudo/embudo.py iniciar --campana panel/campana.json
+python3 skills/panel-embudo/embudo.py economia --cpl 6,5
+python3 skills/panel-informe/informe.py --dir panel --pdf
 ```
 
 `panel.py` nunca responde por un comprador: reparte las fichas, escribe los

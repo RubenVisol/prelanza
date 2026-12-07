@@ -7,7 +7,7 @@ import unittest
 from _cargar import RAIZ
 
 SKILLS = ["panel-evaluar", "panel-objeciones", "panel-compradores", "panel-precio", "panel-cfo",
-          "panel-calibrar", "panel-veredicto"]
+          "panel-calibrar", "panel-veredicto", "panel-embudo", "panel-informe"]
 
 
 class Repo(unittest.TestCase):
@@ -51,7 +51,7 @@ class Repo(unittest.TestCase):
         self.assertIn("Permission is hereby granted", texto)
 
     def test_scripts_solo_libreria_estandar(self):
-        permitidos = {"argparse", "copy", "csv", "glob", "importlib", "json", "math", "os", "random", "re", "sys"}
+        permitidos = {"argparse", "copy", "csv", "glob", "importlib", "json", "math", "os", "random", "re", "sys", "datetime", "html", "shutil", "subprocess"}
         for base, _, archivos in os.walk(os.path.join(RAIZ, "skills")):
             for a in archivos:
                 if a.endswith(".py"):
