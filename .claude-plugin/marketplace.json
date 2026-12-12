@@ -1,9 +1,9 @@
 {
-  "name": "panel-de-compradores",
+  "name": "prelanza",
   "owner": {"name": "Rubén Visol"},
   "plugins": [
     {
-      "name": "panel-de-compradores",
+      "name": "prelanza",
       "source": "./",
       "description": "Evalúa una oferta antes de gastar dinero: objeciones reales, panel de compradores simulados, precio, números, calibración y veredicto. En español."
     }
