@@ -39,7 +39,7 @@ class Repo(unittest.TestCase):
 
     def test_plugin(self):
         with open(os.path.join(RAIZ, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            self.assertEqual(json.load(fh)["name"], "panel-de-compradores")
+            self.assertEqual(json.load(fh)["name"], "prelanza")
         with open(os.path.join(RAIZ, ".claude-plugin", "marketplace.json"), encoding="utf-8") as fh:
             json.load(fh)
 

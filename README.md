@@ -1,4 +1,6 @@
-# Panel de compradores
+# Prelanza
+
+Pon tu idea delante de un panel de compradores simulados antes de lanzarla.
 
 Siete skills de Claude, en español, para evaluar una oferta antes de gastar dinero
 en ella. Gratis, licencia MIT, sin registro, sin claves, sin conectar nada.
@@ -18,7 +20,7 @@ comprobar con gente real antes de gastar. Lo máximo que dice el veredicto es
 Pega el enlace del repositorio en Claude y di `instala la skill`:
 
 ```
-https://github.com/RubenVisol/panel-de-compradores
+https://github.com/RubenVisol/prelanza
 
 instala la skill
 ```
@@ -26,16 +28,16 @@ instala la skill
 O como plugin, en Claude Code:
 
 ```
-/plugin marketplace add RubenVisol/panel-de-compradores
-/plugin install panel-de-compradores@panel-de-compradores
+/plugin marketplace add RubenVisol/prelanza
+/plugin install prelanza@prelanza
 ```
 
-Instaladas como plugin aparecen como `/panel-de-compradores:panel-evaluar` y así
+Instaladas como plugin aparecen como `/prelanza:panel-evaluar` y así
 con las demás. Si prefieres `/panel-evaluar` a secas, copia las carpetas:
 
 ```bash
-git clone https://github.com/RubenVisol/panel-de-compradores.git
-cp -r panel-de-compradores/skills/panel-* ~/.claude/skills/
+git clone https://github.com/RubenVisol/prelanza.git
+cp -r prelanza/skills/panel-* ~/.claude/skills/
 ```
 
 Las herramientas piden Python 3.8 o posterior. No hay nada que instalar con pip.
